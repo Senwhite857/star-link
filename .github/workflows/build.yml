@@ -17,7 +17,7 @@ jobs:
           fetch-depth: 0
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platforms;android-35 build-tools;35.0.0 platform-tools'
+          packages: 'platforms;android-37.1 build-tools;35.0.0 platform-tools'
       - name: Install NDK
         run: |
           echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION"
