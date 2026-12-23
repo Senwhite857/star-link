@@ -254,7 +254,7 @@ class MainViewModel(
                 if (autoPhase == AutoPhase.CONNECTING) {
                     // Core is up; verify the node really passes traffic before calling it done.
                     autoPhase = AutoPhase.VERIFYING
-                    setAutoLabel("验证连接中…")
+                    setAutoLabel("验证中…")
                     scheduleAutoTimeout(AUTO_VERIFY_TIMEOUT_MS)
                     viewModelScope.launch {
                         delay(800)
@@ -1092,7 +1092,7 @@ class MainViewModel(
         autoPhase = AutoPhase.CONNECTING
         updateSelectedGuid(candidate.guid)
         val name = candidate.remarks.ifBlank { candidate.guid }
-        setAutoLabel(if (first) "连接最快中…" else "换下一个连接中…")
+        setAutoLabel(if (first) "连接中…" else "换节点…")
         toast(if (first) "已选最快：$name ${candidate.delayMillis}ms，自动连接中" else "换下一个：$name ${candidate.delayMillis}ms")
         scheduleAutoTimeout(AUTO_CONNECT_TIMEOUT_MS)
         _autoConnectRequests.tryEmit(Unit)

@@ -261,7 +261,7 @@ private fun StarLinkModeRow(
         }
         Box(
             modifier = Modifier
-                .weight(1.2f)
+                .weight(1f)
                 .height(44.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(if (isAutoConnecting) Color(0xFF2F6BFF).copy(alpha = 0.55f) else Color(0xFF2F6BFF))
@@ -271,7 +271,7 @@ private fun StarLinkModeRow(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = if (isAutoConnecting) autoConnectLabel.ifBlank { "测速中…" } else "自动连最快",
+                text = if (isAutoConnecting) autoConnectLabel.ifBlank { "测速中…" } else "自快",
                 color = Color.White,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
