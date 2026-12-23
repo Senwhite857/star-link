@@ -113,6 +113,11 @@ fun AboutScreen(
                 title = stringResource(R.string.title_privacy_policy),
                 onClick = { viewModel.openPrivacyPolicyUrl(context) }
             )
+            Text(
+                text = "Star Link v1.0\n基于开源 v2rayNG（作者 2dust）修改，遵循 GPL-3.0 许可。\n更新：智能绕开大陆/全局/直连三模式、测速选最快、深蓝星图标。",
+                modifier = Modifier.padding(16.dp),
+                style = MaterialTheme.typography.bodyMedium
+            )
             VersionInfoBlock(
                 versionText = viewModel.versionText,
                 appIdText = viewModel.appIdText

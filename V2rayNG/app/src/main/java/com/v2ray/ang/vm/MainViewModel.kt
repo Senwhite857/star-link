@@ -274,6 +274,20 @@ class MainViewModel(
                     if (testRequests.bulk?.id != request.id) return@launch
                     flushPendingTestResults(request)
                     onTestsFinished(request.id)
+                    if (MmkvManager.decodeSettingsBool("starlink_auto_fastest")) {
+                        MmkvManager.encodeSettings("starlink_auto_fastest", false)
+                        val fastest = cacheMutex.withLock {
+                            groupDataCache[request.groupId]
+                                ?.filter { it.testDelayMillis > 0 }
+                                ?.minByOrNull { it.testDelayMillis }
+                        }
+                        if (fastest != null) {
+                            updateSelectedGuid(fastest.guid)
+                            toastSuccess("已选最快节点 " + fastest.testDelayMillis + "ms，点连接")
+                        } else {
+                            toastError("没有可用节点")
+                        }
+                    }
                 }
             }
 

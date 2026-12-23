@@ -4,7 +4,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +28,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -33,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -46,6 +52,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
+import com.v2ray.ang.enums.RoutingType
+import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.compose.colorFabActive
 import com.v2ray.ang.ui.mobile.compose.colorFabInactiveDark
 import com.v2ray.ang.ui.mobile.compose.colorFabInactiveLight
@@ -101,6 +110,9 @@ fun MainBottomBar(
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp)
     ) {
+        Column {
+            StarLinkModeRow(isRunning = isRunning, onAction = onAction)
+            Box(Modifier.height(8.dp))
         // Forced left-to-right so that the button stays on the physical right edge in every language;
         // the message below gets the real layout direction back.
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -186,6 +198,64 @@ fun MainBottomBar(
                     )
                 }
             }
+        }
+    }
+        }
+
+}
+
+
+@Composable
+private fun StarLinkModeRow(isRunning: Boolean, onAction: (MainAction) -> Unit) {
+    val context = LocalContext.current
+    var mode by remember { mutableStateOf(MmkvManager.decodeSettingsString("starlink_mode") ?: "smart") }
+    val modes = listOf("smart" to "智能", "global" to "全局", "direct" to "直连")
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        modes.forEach { (key, label) ->
+            val selected = mode == key
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (selected) Color(0xFF2F6BFF) else MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable {
+                        mode = key
+                        MmkvManager.encodeSettings("starlink_mode", key)
+                        when (key) {
+                            "smart" -> SettingsManager.resetRoutingRulesetsFromPresets(context, RoutingType.WHITE)
+                            "global" -> SettingsManager.resetRoutingRulesetsFromPresets(context, RoutingType.GLOBAL)
+                            else -> SettingsManager.resetRoutingRulesets(
+                                "[{\"remarks\":\"direct\",\"outboundTag\":\"direct\",\"port\":\"0-65535\"}]"
+                            )
+                        }
+                        if (isRunning) onAction(MainAction.RestartService)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                    fontSize = 15.sp
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .weight(1.2f)
+                .height(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFF0E9F6E))
+                .clickable {
+                    MmkvManager.encodeSettings("starlink_auto_fastest", true)
+                    onAction(MainAction.TestRealAllServers)
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = "测速选最快", color = Color.White, fontSize = 15.sp)
         }
     }
 }
