@@ -1,0 +1,40 @@
+package com.v2ray.ang.vm
+
+/** One server that answered the bulk speed test, kept in fastest-first order for auto-connect. */
+data class AutoConnectCandidate(
+    val guid: String,
+    val remarks: String,
+    val delayMillis: Long,
+)
+
+/** Keeps only reachable servers (delay > 0), fastest first; ties break by name then GUID. */
+fun sortedAutoConnectCandidates(candidates: List<AutoConnectCandidate>): List<AutoConnectCandidate> =
+    candidates
+        .filter { it.delayMillis > 0 }
+        .sortedWith(compareBy<AutoConnectCandidate> { it.delayMillis }.thenBy { it.remarks }.thenBy { it.guid })
+
+/**
+ * Failover order for "测速选最快": hand out the fastest candidate first, then the next fastest
+ * each time a connection attempt fails, until every candidate has been tried.
+ */
+class AutoConnectQueue(candidates: List<AutoConnectCandidate>) {
+    private val remaining = ArrayDeque(sortedAutoConnectCandidates(candidates))
+
+    var current: AutoConnectCandidate? = null
+        private set
+
+    val triedCount: Int get() = total - remaining.size
+    val total: Int = remaining.size
+    val hasNext: Boolean get() = remaining.isNotEmpty()
+
+    /** Moves to the next candidate, or returns null when all of them have been tried. */
+    fun next(): AutoConnectCandidate? {
+        current = remaining.removeFirstOrNull()
+        return current
+    }
+
+    fun clear() {
+        remaining.clear()
+        current = null
+    }
+}

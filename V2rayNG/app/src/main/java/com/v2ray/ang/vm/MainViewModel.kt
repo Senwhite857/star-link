@@ -53,7 +53,10 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -212,6 +215,17 @@ class MainViewModel(
     private val testRequests = MainTestRequests()
     private var bulkTestJob: Job? = null
 
+    // ---------- Star Link auto-connect fastest ----------
+    private enum class AutoPhase { IDLE, TESTING, CONNECTING, VERIFYING }
+
+    private var autoPhase = AutoPhase.IDLE
+    private var autoQueue: AutoConnectQueue? = null
+    private var autoTimeoutJob: Job? = null
+
+    /** Activity collects this to start/restart the service (it owns the VPN permission flow). */
+    private val _autoConnectRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val autoConnectRequests: SharedFlow<Unit> = _autoConnectRequests.asSharedFlow()
+
     private val initialPageReady = CompletableDeferred<Unit>()
 
     internal suspend fun awaitInitialProfilePage() = initialPageReady.await()
@@ -236,21 +250,51 @@ class MainViewModel(
             MainServiceEvent.StateRunning -> updateRunningState(true, clearTestingText = false)
             MainServiceEvent.StateNotRunning -> updateRunningState(false, clearTestingText = false)
             MainServiceEvent.StateStartSuccess -> {
-                toastSuccess(R.string.toast_services_success)
                 updateRunningState(true)
+                if (autoPhase == AutoPhase.CONNECTING) {
+                    // Core is up; verify the node really passes traffic before calling it done.
+                    autoPhase = AutoPhase.VERIFYING
+                    setAutoLabel("验证连接中…")
+                    scheduleAutoTimeout(AUTO_VERIFY_TIMEOUT_MS)
+                    viewModelScope.launch {
+                        delay(800)
+                        if (autoPhase == AutoPhase.VERIFYING) testCurrentServerRealPing()
+                    }
+                } else {
+                    toastSuccess(R.string.toast_services_success)
+                }
             }
 
             is MainServiceEvent.StateStartFailure -> {
-                if (!event.message.isNullOrBlank()) {
+                updateRunningState(false)
+                if (autoPhase == AutoPhase.CONNECTING || autoPhase == AutoPhase.VERIFYING) {
+                    failOverAutoConnect("连接失败")
+                } else if (!event.message.isNullOrBlank()) {
                     toastError(event.message)
                 } else {
                     toastError(R.string.toast_services_failure)
                 }
-                updateRunningState(false)
             }
 
             MainServiceEvent.StateStopSuccess -> updateRunningState(false)
             is MainServiceEvent.MeasureDelayResult -> {
+                if (autoPhase == AutoPhase.VERIFYING) {
+                    val candidate = autoQueue?.current
+                    if (event.result.delayMillis >= 0) {
+                        val name = candidate?.remarks?.ifBlank { candidate.guid }.orEmpty()
+                        finishAutoConnect()
+                        _uiState.update {
+                            it.copy(
+                                isTesting = false,
+                                status = MainStatus.ConnectionTest(event.result)
+                            )
+                        }
+                        toastSuccess("已自动连接最快：$name ${event.result.delayMillis}ms")
+                    } else {
+                        failOverAutoConnect("节点不通")
+                    }
+                    return
+                }
                 if (!uiState.value.isRunning) return
                 _uiState.update { it.copy(isTesting = false, status = MainStatus.ConnectionTest(event.result)) }
             }
@@ -273,19 +317,24 @@ class MainViewModel(
                     scheduledFlush?.cancelAndJoin()
                     if (testRequests.bulk?.id != request.id) return@launch
                     flushPendingTestResults(request)
-                    onTestsFinished(request.id)
-                    if (MmkvManager.decodeSettingsBool("starlink_auto_fastest")) {
-                        MmkvManager.encodeSettings("starlink_auto_fastest", false)
-                        val fastest = cacheMutex.withLock {
-                            groupDataCache[request.groupId]
-                                ?.filter { it.testDelayMillis > 0 }
-                                ?.minByOrNull { it.testDelayMillis }
+                    // Capture candidates before onTestsFinished clears/reloads the cache.
+                    val candidates = cacheMutex.withLock {
+                        groupDataCache[request.groupId].orEmpty().map { server ->
+                            AutoConnectCandidate(
+                                guid = server.guid,
+                                remarks = server.profile.remarks,
+                                delayMillis = server.testDelayMillis
+                            )
                         }
-                        if (fastest != null) {
-                            updateSelectedGuid(fastest.guid)
-                            toastSuccess("已选最快节点 " + fastest.testDelayMillis + "ms，点连接")
+                    }
+                    onTestsFinished(request.id)
+                    if (autoPhase == AutoPhase.TESTING) {
+                        autoQueue = AutoConnectQueue(candidates)
+                        if (autoQueue?.total == 0) {
+                            finishAutoConnect()
+                            toastError("没有可用节点，全部测速失败")
                         } else {
-                            toastError("没有可用节点")
+                            connectNextAutoCandidate(first = true)
                         }
                     }
                 }
@@ -295,7 +344,10 @@ class MainViewModel(
                 //if (testRequests.completeCurrent(event.requestId)) resetTestStatus()
             }
 
-            is MainServiceEvent.MeasureConfigCancelled -> onTestsFinished(event.requestId, cancelled = true)
+            is MainServiceEvent.MeasureConfigCancelled -> {
+                val finished = onTestsFinished(event.requestId, cancelled = true)
+                if (finished && autoPhase == AutoPhase.TESTING) finishAutoConnect()
+            }
 
             MainServiceEvent.SubUpdateFinish -> {
                 setupGroupTab(forceRefresh = true)
@@ -397,6 +449,7 @@ class MainViewModel(
             MainAction.RefreshGroups -> setupGroupTab(forceRefresh = true)
             MainAction.TestAllServers -> testAllRealPing(true)
             MainAction.TestRealAllServers -> testAllRealPing()
+            MainAction.AutoConnectFastest -> autoConnectFastest()
             MainAction.RemoveAllServers -> removeAllServerAsync()
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
@@ -963,12 +1016,12 @@ class MainViewModel(
         }
     }
 
-    fun testAllRealPing(onlyTcp: Boolean = false) {
+    fun testAllRealPing(onlyTcp: Boolean = false): Boolean {
         cancelAllPing()
         val groupId = uiState.value.selectedGroupId
         val servers = currentServers()
         if (servers.isEmpty()) {
-            return
+            return false
         }
         val serverGuids = servers.map { it.guid }
         mutableServerGroupState(groupId).update { current ->
@@ -1011,6 +1064,75 @@ class MainViewModel(
             }
             sendMsg2TestService(message, request.id)
         }
+        return true
+    }
+
+    // ---------- Star Link auto-connect fastest ----------
+    private fun setAutoLabel(label: String) {
+        _uiState.update { it.copy(isAutoConnecting = true, autoConnectLabel = label) }
+    }
+
+    private fun autoConnectFastest() {
+        if (autoPhase != AutoPhase.IDLE) return
+        autoPhase = AutoPhase.TESTING
+        setAutoLabel("测速中…")
+        if (!testAllRealPing()) {
+            finishAutoConnect()
+            toastError("没有节点，先导入订阅")
+        }
+    }
+
+    private fun connectNextAutoCandidate(first: Boolean = false) {
+        val candidate = autoQueue?.next()
+        if (candidate == null) {
+            finishAutoConnect()
+            toastError("全部节点连接失败")
+            return
+        }
+        autoPhase = AutoPhase.CONNECTING
+        updateSelectedGuid(candidate.guid)
+        val name = candidate.remarks.ifBlank { candidate.guid }
+        setAutoLabel(if (first) "连接最快中…" else "换下一个连接中…")
+        toast(if (first) "已选最快：$name ${candidate.delayMillis}ms，自动连接中" else "换下一个：$name ${candidate.delayMillis}ms")
+        scheduleAutoTimeout(AUTO_CONNECT_TIMEOUT_MS)
+        _autoConnectRequests.tryEmit(Unit)
+    }
+
+    private fun failOverAutoConnect(reason: String) {
+        autoTimeoutJob?.cancel()
+        if (autoQueue?.hasNext == true) {
+            toastError("$reason，自动换下一个节点")
+            connectNextAutoCandidate()
+        } else {
+            finishAutoConnect()
+            toastError("全部节点连接失败")
+        }
+    }
+
+    private fun scheduleAutoTimeout(timeoutMs: Long) {
+        autoTimeoutJob?.cancel()
+        autoTimeoutJob = viewModelScope.launch {
+            delay(timeoutMs)
+            if (autoPhase == AutoPhase.CONNECTING || autoPhase == AutoPhase.VERIFYING) {
+                failOverAutoConnect("连接超时")
+            }
+        }
+    }
+
+    private fun finishAutoConnect() {
+        autoTimeoutJob?.cancel()
+        autoTimeoutJob = null
+        autoPhase = AutoPhase.IDLE
+        autoQueue?.clear()
+        autoQueue = null
+        _uiState.update { it.copy(isAutoConnecting = false, autoConnectLabel = "") }
+    }
+
+    /** User denied the VPN permission or stopped the service: stop failing over. */
+    fun cancelAutoConnect(message: String? = null) {
+        if (autoPhase == AutoPhase.IDLE) return
+        finishAutoConnect()
+        if (message != null) toastError(message)
     }
 
     private fun cancelPendingTestResults() {
@@ -1025,8 +1147,8 @@ class MainViewModel(
         testCurrentServerRealPingService("")
     }
 
-    private fun onTestsFinished(requestId: String, cancelled: Boolean = false) {
-        if (testRequests.completeBulk(requestId) == null) return
+    private fun onTestsFinished(requestId: String, cancelled: Boolean = false): Boolean {
+        if (testRequests.completeBulk(requestId) == null) return false
         // The service may have saved results that the UI hasn't flushed yet.
         if (cancelled) cancelPendingTestResults()
         resetTestStatus()
@@ -1034,6 +1156,7 @@ class MainViewModel(
             cacheMutex.withLock { groupDataCache.clear() }
             reloadAllGroups(_uiState.value.groups.map { it.id })
         }
+        return true
     }
 
     fun triggerLocateSelectedServer() {
@@ -1077,6 +1200,7 @@ class MainViewModel(
         selectedGroupLoadJob?.cancel()
         reloadJob?.cancel()
         filterJob?.cancel()
+        autoTimeoutJob?.cancel()
         cancelAllPing()
         unregisterServiceReceiver()
         super.onCleared()
@@ -1217,5 +1341,7 @@ class MainViewModel(
     private companion object {
         const val SEARCH_QUERY_KEY = "main_search_query"
         const val TEST_RESULT_FLUSH_INTERVAL_MS = 500L
+        const val AUTO_CONNECT_TIMEOUT_MS = 45_000L
+        const val AUTO_VERIFY_TIMEOUT_MS = 25_000L
     }
 }

@@ -264,6 +264,8 @@ fun MainScreen(
                     displayText = displayText,
                     isRunning = isRunning,
                     isDarkTheme = isDarkTheme,
+                    isAutoConnecting = uiState.isAutoConnecting,
+                    autoConnectLabel = uiState.autoConnectLabel,
                     onAction = onAction,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)

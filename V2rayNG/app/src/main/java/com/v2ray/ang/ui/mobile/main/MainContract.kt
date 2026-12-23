@@ -26,6 +26,9 @@ data class MainUiState(
     val selectedGuid: String? = null,
     val isRunning: Boolean = false,
     val isTesting: Boolean = false,
+    /** True while "测速选最快" is speed-testing, auto-connecting, or failing over. */
+    val isAutoConnecting: Boolean = false,
+    val autoConnectLabel: String = "",
     val status: MainStatus = MainStatus.Disconnected,
     val searchQuery: String = "",
     val locateTarget: LocateTarget? = null,
@@ -44,6 +47,9 @@ sealed interface MainAction {
     data object TestCurrentServer : MainAction
     data object TestAllServers : MainAction
     data object TestRealAllServers : MainAction
+
+    /** Speed-test all servers, then automatically connect to the fastest reachable one. */
+    data object AutoConnectFastest : MainAction
     data object RemoveAllServers : MainAction
     data object RemoveDuplicateServers : MainAction
     data object RemoveInvalidServers : MainAction

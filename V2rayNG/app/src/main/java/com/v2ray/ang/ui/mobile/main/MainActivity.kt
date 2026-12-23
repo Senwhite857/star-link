@@ -9,6 +9,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
@@ -61,7 +65,12 @@ open class MainActivity : HelperBaseComponentActivity() {
 
     private val requestVpnPermission =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            if (it.resultCode == RESULT_OK) startV2Ray()
+            if (it.resultCode == RESULT_OK) {
+                // Authorized: continue connecting without making the user tap again.
+                startV2Ray()
+            } else {
+                mainViewModel.cancelAutoConnect("未授权 VPN，已停止自动连接")
+            }
         }
 
     private val profileEditorLauncher =
@@ -94,6 +103,18 @@ open class MainActivity : HelperBaseComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mainViewModel.onAction(MainAction.Initialize)
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                mainViewModel.autoConnectRequests.collect {
+                    if (mainViewModel.uiState.value.isRunning) {
+                        LauncherManager.restartServiceOrStart(this@MainActivity, ::requestServiceStart)
+                    } else {
+                        requestServiceStart()
+                    }
+                }
+            }
+        }
 
         checkAndRequestPermission(PermissionType.POST_NOTIFICATIONS) {}
         handleRefreshIntent(intent)
@@ -171,6 +192,7 @@ open class MainActivity : HelperBaseComponentActivity() {
 
     private fun handleFabAction() {
         if (mainViewModel.uiState.value.isRunning) {
+            mainViewModel.cancelAutoConnect()
             LauncherManager.stopService(this)
         } else {
             requestServiceStart()

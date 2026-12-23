@@ -80,6 +80,8 @@ fun MainBottomBar(
     displayText: String,
     isRunning: Boolean,
     isDarkTheme: Boolean,
+    isAutoConnecting: Boolean = false,
+    autoConnectLabel: String = "",
     onAction: (MainAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -111,7 +113,12 @@ fun MainBottomBar(
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp)
     ) {
         Column {
-            StarLinkModeRow(isRunning = isRunning, onAction = onAction)
+            StarLinkModeRow(
+                isRunning = isRunning,
+                isAutoConnecting = isAutoConnecting,
+                autoConnectLabel = autoConnectLabel,
+                onAction = onAction
+            )
             Box(Modifier.height(8.dp))
         // Forced left-to-right so that the button stays on the physical right edge in every language;
         // the message below gets the real layout direction back.
@@ -206,10 +213,16 @@ fun MainBottomBar(
 
 
 @Composable
-private fun StarLinkModeRow(isRunning: Boolean, onAction: (MainAction) -> Unit) {
+private fun StarLinkModeRow(
+    isRunning: Boolean,
+    isAutoConnecting: Boolean,
+    autoConnectLabel: String,
+    onAction: (MainAction) -> Unit
+) {
     val context = LocalContext.current
     var mode by remember { mutableStateOf(MmkvManager.decodeSettingsString("starlink_mode") ?: "smart") }
-    val modes = listOf("smart" to "智能", "global" to "全局", "direct" to "直连")
+    // "smart" key kept for stored settings; label says what it does: mainland China bypasses the node.
+    val modes = listOf("smart" to "绕陆", "global" to "全局", "direct" to "直连")
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -239,7 +252,8 @@ private fun StarLinkModeRow(isRunning: Boolean, onAction: (MainAction) -> Unit) 
                 Text(
                     text = label,
                     color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-                    fontSize = 15.sp
+                    fontSize = 15.sp,
+                    maxLines = 1
                 )
             }
         }
@@ -248,14 +262,18 @@ private fun StarLinkModeRow(isRunning: Boolean, onAction: (MainAction) -> Unit) 
                 .weight(1.2f)
                 .height(44.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF0E9F6E))
-                .clickable {
-                    MmkvManager.encodeSettings("starlink_auto_fastest", true)
-                    onAction(MainAction.TestRealAllServers)
+                .background(if (isAutoConnecting) Color(0xFF7FB8A4) else Color(0xFF0E9F6E))
+                .clickable(enabled = !isAutoConnecting) {
+                    onAction(MainAction.AutoConnectFastest)
                 },
             contentAlignment = Alignment.Center
         ) {
-            Text(text = "测速选最快", color = Color.White, fontSize = 15.sp)
+            Text(
+                text = if (isAutoConnecting) autoConnectLabel.ifBlank { "测速中…" } else "测速选最快",
+                color = Color.White,
+                fontSize = 15.sp,
+                maxLines = 1
+            )
         }
     }
 }
