@@ -172,7 +172,7 @@ private fun NavigationDrawerScope.TvMainDrawerContent(
                     .height(48.dp), contentAlignment = Alignment.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                         Image(
-                            painter = painterResource(R.mipmap.ic_launcher),
+                            painter = painterResource(R.drawable.star_link_logo) // PNG copy: painterResource cannot load the adaptive-icon XML that R.mipmap.ic_launcher resolves to on API 26+ (crashes on open),
                             contentDescription = null,
                             modifier = Modifier
                                 .size(36.dp)

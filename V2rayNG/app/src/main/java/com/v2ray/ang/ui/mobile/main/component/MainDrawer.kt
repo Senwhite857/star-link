@@ -90,7 +90,7 @@ fun MainDrawerContent(drawerState: DrawerState, onNavigate: (MainDestination) ->
                     // Full launcher icon: deep-blue background with the white star, so it
                     // stays visible on the light drawer surface in both themes.
                     Image(
-                        painter = painterResource(R.mipmap.ic_launcher),
+                        painter = painterResource(R.drawable.star_link_logo) // PNG copy: painterResource cannot load the adaptive-icon XML that R.mipmap.ic_launcher resolves to on API 26+ (crashes on open),
                         contentDescription = null,
                         modifier = Modifier
                             .size(96.dp)
