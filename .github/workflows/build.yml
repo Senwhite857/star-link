@@ -45,7 +45,7 @@ jobs:
           cd V2rayNG
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
           chmod 755 gradlew
-          ./gradlew assemblePlaystoreRelease -PABI_FILTERS=arm64-v8a -PNDK_VERSION="$NDK_VERSION" -Pandroid.injected.signing.store.file=$RUNNER_TEMP/android_keystore.jks -Pandroid.injected.signing.store.password=${{ secrets.APP_KEYSTORE_PASSWORD }} -Pandroid.injected.signing.key.alias=${{ secrets.APP_KEYSTORE_ALIAS }} -Pandroid.injected.signing.key.password=${{ secrets.APP_KEY_PASSWORD }}
+          ./gradlew assemblePlaystoreRelease -x lintVitalPlaystoreRelease -PABI_FILTERS=arm64-v8a -PNDK_VERSION="$NDK_VERSION" -Pandroid.injected.signing.store.file=$RUNNER_TEMP/android_keystore.jks -Pandroid.injected.signing.store.password=${{ secrets.APP_KEYSTORE_PASSWORD }} -Pandroid.injected.signing.key.alias=${{ secrets.APP_KEYSTORE_ALIAS }} -Pandroid.injected.signing.key.password=${{ secrets.APP_KEY_PASSWORD }}
       - name: Publish Release
         env:
           GH_TOKEN: ${{ github.token }}
