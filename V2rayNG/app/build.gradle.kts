@@ -9,11 +9,7 @@ plugins {
 
 android {
     namespace = "com.v2ray.ang"
-    compileSdk {
-        version = release(37) {
-            minorApiLevel = 1
-        }
-    }
+    compileSdk = 35
 
     // Match CI by default: the NDK strips jniLibs, so its version affects APK bytes.
     // Keep the override for builds that intentionally select a different NDK.
@@ -22,9 +18,9 @@ android {
     defaultConfig {
         applicationId = "com.sen.starlink"
         minSdk = 24
-        targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        targetSdk = 35
+        versionCode = 2
+        versionName = "1.1"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {
