@@ -85,6 +85,12 @@ private fun CompactSettingsSwitchItem(
 
 @Composable
 fun SubscriptionUpdateDialog(
+    starLinkMode: String = "smart",
+    onStarLinkModeChange: (String) -> Unit = {},
+    isRunning: Boolean = false,
+    isAutoConnecting: Boolean = false,
+    autoConnectLabel: String = "",
+    onMainAction: (com.v2ray.ang.ui.mobile.main.MainAction) -> Unit = {},
     updateViewModel: SubscriptionUpdateViewModel = viewModel(),
     onLoadingStateChanged: ((Boolean) -> Unit)? = null,
     onUpdated: () -> Unit = {},
@@ -111,6 +117,16 @@ fun SubscriptionUpdateDialog(
         },
         text = {
             Column {
+                // 绕陆 / 全局 / 直连 / 自快, same row as the bottom bar, state kept in sync.
+                com.v2ray.ang.ui.mobile.main.component.StarLinkModeRow(
+                    mode = starLinkMode,
+                    onModeChange = onStarLinkModeChange,
+                    isRunning = isRunning,
+                    isAutoConnecting = isAutoConnecting,
+                    autoConnectLabel = autoConnectLabel,
+                    onAction = onMainAction
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 if (subscriptions.isNotEmpty()) {
                     LazyColumn(
                         modifier = Modifier

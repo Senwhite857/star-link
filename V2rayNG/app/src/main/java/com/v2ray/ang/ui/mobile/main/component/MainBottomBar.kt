@@ -83,6 +83,8 @@ fun MainBottomBar(
     isDarkTheme: Boolean,
     isAutoConnecting: Boolean = false,
     autoConnectLabel: String = "",
+    starLinkMode: String = "smart",
+    onStarLinkModeChange: (String) -> Unit = {},
     onAction: (MainAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -115,6 +117,8 @@ fun MainBottomBar(
     ) {
         Column {
             StarLinkModeRow(
+                mode = starLinkMode,
+                onModeChange = onStarLinkModeChange,
                 isRunning = isRunning,
                 isAutoConnecting = isAutoConnecting,
                 autoConnectLabel = autoConnectLabel,
@@ -213,15 +217,17 @@ fun MainBottomBar(
 }
 
 
+/** 绕陆 / 全局 / 直连 / 自快 — shared by the bottom bar and the subscription dialog. */
 @Composable
-private fun StarLinkModeRow(
+internal fun StarLinkModeRow(
+    mode: String,
+    onModeChange: (String) -> Unit,
     isRunning: Boolean,
     isAutoConnecting: Boolean,
     autoConnectLabel: String,
     onAction: (MainAction) -> Unit
 ) {
     val context = LocalContext.current
-    var mode by remember { mutableStateOf(MmkvManager.decodeSettingsString("starlink_mode") ?: "smart") }
     // "smart" key kept for stored settings; label says what it does: mainland China bypasses the node.
     val modes = listOf("smart" to "绕陆", "global" to "全局", "direct" to "直连")
     Row(
@@ -237,7 +243,7 @@ private fun StarLinkModeRow(
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (selected) Color(0xFF2F6BFF) else MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable {
-                        mode = key
+                        onModeChange(key)
                         MmkvManager.encodeSettings("starlink_mode", key)
                         when (key) {
                             "smart" -> SettingsManager.resetRoutingRulesetsFromPresets(context, RoutingType.WHITE)

@@ -66,6 +66,11 @@ fun MainScreen(
     var showDelDuplicateConfirm by remember { mutableStateOf(false) }
     var showDelInvalidConfirm by remember { mutableStateOf(false) }
     var showSubscriptionUpdateDialog by remember { mutableStateOf(false) }
+    var starLinkMode by remember {
+        mutableStateOf(
+            com.v2ray.ang.handler.MmkvManager.decodeSettingsString("starlink_mode") ?: "smart"
+        )
+    }
     var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
         mutableStateOf<ServerDeleteTarget?>(null)
     }
@@ -139,6 +144,18 @@ fun MainScreen(
     }
     if (showSubscriptionUpdateDialog) {
         SubscriptionUpdateDialog(
+            starLinkMode = starLinkMode,
+            onStarLinkModeChange = { starLinkMode = it },
+            isRunning = isRunning,
+            isAutoConnecting = uiState.isAutoConnecting,
+            autoConnectLabel = uiState.autoConnectLabel,
+            onMainAction = { action ->
+                // 自快 closes the dialog so progress is visible; mode switches stay open.
+                if (action == MainAction.AutoConnectFastest) {
+                    showSubscriptionUpdateDialog = false
+                }
+                onAction(action)
+            },
             onLoadingStateChanged = { loading -> mainViewModel.setLoading(loading) },
             onUpdated = {
                 onAction(MainAction.RefreshGroups)
@@ -266,6 +283,8 @@ fun MainScreen(
                     isDarkTheme = isDarkTheme,
                     isAutoConnecting = uiState.isAutoConnecting,
                     autoConnectLabel = uiState.autoConnectLabel,
+                    starLinkMode = starLinkMode,
+                    onStarLinkModeChange = { starLinkMode = it },
                     onAction = onAction,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
