@@ -45,6 +45,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -253,6 +254,7 @@ private fun StarLinkModeRow(
                     text = label,
                     color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
                     fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1
                 )
             }
@@ -262,16 +264,17 @@ private fun StarLinkModeRow(
                 .weight(1.2f)
                 .height(44.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (isAutoConnecting) Color(0xFF7FB8A4) else Color(0xFF0E9F6E))
+                .background(if (isAutoConnecting) Color(0xFF2F6BFF).copy(alpha = 0.55f) else Color(0xFF2F6BFF))
                 .clickable(enabled = !isAutoConnecting) {
                     onAction(MainAction.AutoConnectFastest)
                 },
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = if (isAutoConnecting) autoConnectLabel.ifBlank { "测速中…" } else "测速选最快",
+                text = if (isAutoConnecting) autoConnectLabel.ifBlank { "测速中…" } else "自动连最快",
                 color = Color.White,
                 fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1
             )
         }
