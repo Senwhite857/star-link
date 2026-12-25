@@ -55,6 +55,15 @@ class CoreProxyOnlyService : Service(), ServiceControl {
         CoreServiceManager.stopCoreLoop()
     }
 
+    // sen: 滑掉即关闭（最近任务上滑掉真停 core 与通知）。
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        LogUtil.i(AppConfig.TAG, "StartCore-Proxy: Task removed, stopping core")
+        CoreServiceManager.stopCoreLoop()
+        NotificationManager.cancelNotification()
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
     /**
      * Gets the service instance.
      * @return The service instance.

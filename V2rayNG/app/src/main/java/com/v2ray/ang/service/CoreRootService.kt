@@ -61,6 +61,14 @@ class CoreRootService : Service(), ServiceControl {
         lifecycle.onDestroy()
     }
 
+    // sen: 滑掉即关闭（最近任务上滑掉真停 core/路由/通知）。
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        LogUtil.i(AppConfig.TAG, "StartCore-Root: Task removed, stopping core")
+        lifecycle.requestStop()
+        NotificationManager.cancelNotification()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun getService(): Service = this
 
     override fun startService() {

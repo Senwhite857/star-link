@@ -51,6 +51,18 @@ class SubscriptionUpdateService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    // sen: 滑掉即关闭（上滑掉停订阅更新并清通知）。
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val snapshot = ArrayList(activeWorkers)
+        snapshot.forEach { it.cancel() }
+        activeWorkers.clear()
+        serviceJob.cancel()
+        NotificationHelper.stopForeground(this)
+        NotificationHelper.cancel(NotificationChannelType.SUBSCRIPTION_UPDATE, this)
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService is being destroyed")
         val snapshot = ArrayList(activeWorkers)

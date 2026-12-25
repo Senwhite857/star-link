@@ -42,6 +42,15 @@ class CoreVpnService : VpnService(), ServiceControl {
         CoreServiceManager.serviceControl = SoftReference(this)
     }
 
+    // sen: 滑掉即关闭。最近任务上滑掉 app 时真停 VPN/Xray/通知，
+    // 主页/返回键不触发此回调，行为不变。
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        LogUtil.i(AppConfig.TAG, "StartCore-VPN: Task removed, stopping VPN")
+        stopAllService(true)
+        NotificationManager.cancelNotification()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onRevoke() {
         LogUtil.w(AppConfig.TAG, "StartCore-VPN: Permission revoked")
         stopAllService()

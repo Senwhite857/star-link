@@ -33,6 +33,7 @@ import com.v2ray.ang.ui.mobile.SettingsActivity
 import com.v2ray.ang.ui.mobile.SubSettingActivity
 import com.v2ray.ang.ui.mobile.UserAssetActivity
 import com.v2ray.ang.ui.mobile.base.HelperBaseComponentActivity
+import com.v2ray.ang.update.SelfUpdate
 import com.v2ray.ang.ui.mobile.main.component.MainDestination
 import com.v2ray.ang.ui.mobile.main.component.MainScreen
 import com.v2ray.ang.ui.mobile.server.ProfileEditorResult
@@ -118,6 +119,14 @@ open class MainActivity : HelperBaseComponentActivity() {
 
         checkAndRequestPermission(PermissionType.POST_NOTIFICATIONS) {}
         handleRefreshIntent(intent)
+        // sen: 自升级自动查（6 小时节流，查不到静默）。
+        SelfUpdate.check(this, false)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 开完「允许安装」权限返回时自动打开安装页（只触发一次）。
+        SelfUpdate.onResume(this)
     }
 
     override fun onNewIntent(intent: Intent) {

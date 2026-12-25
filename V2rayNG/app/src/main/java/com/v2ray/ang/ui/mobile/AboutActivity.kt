@@ -37,6 +37,7 @@ import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.VersionInfoBlock
+import com.v2ray.ang.update.SelfUpdate
 import com.v2ray.ang.vm.AboutViewModel
 
 class AboutActivity : BaseComponentActivity() {
@@ -45,6 +46,11 @@ class AboutActivity : BaseComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        SelfUpdate.onResume(this)
     }
 
     @Composable
@@ -84,6 +90,15 @@ fun AboutScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_check_update_24dp),
+                title = "检查升级",
+                onClick = {
+                    (context as? android.app.Activity)?.let {
+                        SelfUpdate.check(it, true)
+                    }
+                }
+            )
+            SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_source_code_24dp),
                 title = stringResource(R.string.title_source_code),
                 onClick = { viewModel.openSourceCodeUrl(context) }
@@ -114,7 +129,7 @@ fun AboutScreen(
                 onClick = { viewModel.openPrivacyPolicyUrl(context) }
             )
             Text(
-                text = "Star Link v1.3\n修复 v1.2 打不开：抽屉图标误用了系统自适应图标资源导致启动崩溃，已换回图片资源。\n基于开源 v2rayNG（作者 2dust）修改，遵循 GPL-3.0 许可。\n更新：「自快」自动连最快一键到底——测全部节点后自动连接最快的，连接失败或超时自动换下一个；底部「绕陆」=大陆网站/IP直连、国外走节点，「全局」=全部走节点，「直连」=不走节点；深蓝星图标。",
+                text = "Star Link v1.4\n更新：滑掉即关闭——最近任务上滑掉软件，VPN 和通知真停；图标换金色裂纹星球定稿图；新增自升级（6 小时自动查一次，包只下载一次，开完允许安装回来自动打开安装页），关于页可手动检查升级。\n基于开源 v2rayNG（作者 2dust）修改，遵循 GPL-3.0 许可。",
                 modifier = Modifier.padding(16.dp),
                 style = MaterialTheme.typography.bodyMedium
             )

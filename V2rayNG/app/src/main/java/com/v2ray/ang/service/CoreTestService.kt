@@ -68,6 +68,14 @@ class CoreTestService : Service() {
     /**
      * Cleans up resources when the service is destroyed.
      */
+    // sen: 滑掉即关闭（上滑掉停测速并清通知）。
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        cancelWorkers()
+        NotificationHelper.stopForeground(this)
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         LogUtil.i(AppConfig.TAG, "CoreTestService is being destroyed, cancelling ${activeWorkers.size} active workers")
         cancelWorkers()

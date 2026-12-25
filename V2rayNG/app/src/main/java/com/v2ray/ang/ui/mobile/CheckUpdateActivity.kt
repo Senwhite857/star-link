@@ -30,16 +30,23 @@ import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.VersionInfoBlock
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.util.Utils
+import com.v2ray.ang.update.SelfUpdate
 import com.v2ray.ang.vm.CheckUpdateViewModel
 
 class CheckUpdateActivity : BaseComponentActivity() {
 
     private val viewModel: CheckUpdateViewModel by viewModels()
 
+    override fun onResume() {
+        super.onResume()
+        SelfUpdate.onResume(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
-            viewModel.checkForUpdates()
+            // sen: 走咱们自己的升级清单（Altare+镜像），不再查上游。
+            SelfUpdate.check(this, true)
         }
     }
 
@@ -86,7 +93,7 @@ fun CheckUpdateScreen(
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_check_update_24dp),
                 title = stringResource(R.string.update_check_for_update),
-                onClick = { viewModel.checkForUpdates() }
+                onClick = { (context as? android.app.Activity)?.let { SelfUpdate.check(it, true) } }
             )
             VersionInfoBlock(versionText = viewModel.versionText)
             NavigationBarsSpacer()
