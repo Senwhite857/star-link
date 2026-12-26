@@ -42,6 +42,7 @@ object SettingsManager {
         migrateServerListToSubscriptions()
         migrateHysteria2PinSHA256()
         migrateProxyChainProfileList()
+        migrateDnsFixV15()
     }
 
     /**
@@ -351,9 +352,44 @@ object SettingsManager {
             MmkvManager.decodeSettingsString(AppConfig.PREF_REMOTE_DNS) ?: AppConfig.DNS_PROXY
         val ret = parseDnsServers(remoteDns) { Utils.isPureIpAddress(it) || Utils.isCoreDNSAddress(it) }
         if (ret.isEmpty()) {
-            return listOf(AppConfig.DNS_PROXY)
+            return parseDnsServers(AppConfig.DNS_PROXY) { Utils.isPureIpAddress(it) || Utils.isCoreDNSAddress(it) }
+        }
+        // A single stored server (the pre-v1.5 default) gets the backup DoH
+        // routes appended so one dead resolver cannot kill all name lookups.
+        if (ret.size == 1) {
+            val backups = parseDnsServers(AppConfig.DNS_PROXY) {
+                Utils.isPureIpAddress(it) || Utils.isCoreDNSAddress(it)
+            }.filter { it !in ret }
+            return ret + backups
         }
         return ret
+    }
+
+    /**
+     * v1.5 DNS fix migration, runs once on upgrade.
+     *
+     * Root cause of "node connected but browser ERR_NAME_NOT_RESOLVED": local
+     * DNS was off by default, so the browser's plain UDP/53 queries to 1.1.1.1
+     * went through the node as UDP, which Cloudflare-Worker nodes cannot
+     * carry. Turning local DNS on hijacks port 53 into the core DNS module,
+     * which resolves over DoH (TCP) through the proxy. Also upgrades the old
+     * single-DoH remote DNS default to multi-route and enables parallel query.
+     */
+    private fun migrateDnsFixV15() {
+        val migrationKey = "dns_fix_v15_migrated"
+        if (MmkvManager.decodeSettingsBool(migrationKey, false)) {
+            return
+        }
+        MmkvManager.encodeSettings(AppConfig.PREF_LOCAL_DNS_ENABLED, true)
+        MmkvManager.encodeSettings(AppConfig.PREF_DNS_PARALLEL_QUERY, true)
+        val stored = MmkvManager.decodeSettingsString(AppConfig.PREF_REMOTE_DNS)
+        val parsed = parseDnsServers(stored.orEmpty()) {
+            Utils.isPureIpAddress(it) || Utils.isCoreDNSAddress(it)
+        }
+        if (parsed.size <= 1) {
+            MmkvManager.encodeSettings(AppConfig.PREF_REMOTE_DNS, AppConfig.DNS_PROXY)
+        }
+        MmkvManager.encodeSettings(migrationKey, true)
     }
 
     /**

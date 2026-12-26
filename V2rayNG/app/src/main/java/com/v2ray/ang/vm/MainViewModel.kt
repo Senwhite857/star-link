@@ -42,6 +42,7 @@ import com.v2ray.ang.ui.mobile.main.MainUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
 import com.v2ray.ang.ui.mobile.main.component.buildServerRowUiModel
+import com.v2ray.ang.util.DnsVerify
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CancellationException
@@ -281,15 +282,36 @@ class MainViewModel(
                 if (autoPhase == AutoPhase.VERIFYING) {
                     val candidate = autoQueue?.current
                     if (event.result.delayMillis >= 0) {
+                        // Delay alone is not proof: measureDelay lets the node
+                        // resolve the test domain server-side, so a dead client
+                        // DNS chain still passes. Verify a real DNS lookup of
+                        // github.com through the core before calling it done.
                         val name = candidate?.remarks?.ifBlank { candidate.guid }.orEmpty()
-                        finishAutoConnect()
-                        _uiState.update {
-                            it.copy(
-                                isTesting = false,
-                                status = MainStatus.ConnectionTest(event.result)
-                            )
+                        val delayMs = event.result.delayMillis
+                        val result = event.result
+                        setAutoLabel("验证DNS…")
+                        viewModelScope.launch {
+                            val dnsOk = withContext(ioDispatcher) {
+                                DnsVerify.verifyViaSocks(
+                                    socksPort = SettingsManager.getSocksPort(),
+                                    username = SettingsManager.getSocksUsername(),
+                                    password = SettingsManager.getSocksPassword(),
+                                )
+                            }
+                            if (autoPhase != AutoPhase.VERIFYING) return@launch
+                            if (dnsOk) {
+                                finishAutoConnect()
+                                _uiState.update {
+                                    it.copy(
+                                        isTesting = false,
+                                        status = MainStatus.ConnectionTest(result)
+                                    )
+                                }
+                                toastSuccess("已自动连接最快：$name ${delayMs}ms，DNS已验证")
+                            } else {
+                                failOverAutoConnect("DNS解析不通")
+                            }
                         }
-                        toastSuccess("已自动连接最快：$name ${event.result.delayMillis}ms")
                     } else {
                         failOverAutoConnect("节点不通")
                     }

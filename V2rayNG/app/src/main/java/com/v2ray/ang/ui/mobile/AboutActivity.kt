@@ -129,7 +129,7 @@ fun AboutScreen(
                 onClick = { viewModel.openPrivacyPolicyUrl(context) }
             )
             Text(
-                text = "Star Link v1.4\n更新：滑掉即关闭——最近任务上滑掉软件，VPN 和通知真停；图标换金色裂纹星球定稿图；新增自升级（6 小时自动查一次，包只下载一次，开完允许安装回来自动打开安装页），关于页可手动检查升级。\n基于开源 v2rayNG（作者 2dust）修改，遵循 GPL-3.0 许可。",
+                text = "Star Link v1.5\n更新：修 DNS——节点连上但网页打不开（域名解析失败）的问题。本地 DNS 默认打开，域名改走加密 DoH 多路备用（Cloudflare/Google/Quad9 并行查询），不再靠节点转发普通 DNS。「自快」加真验证：连上后真查一次 github.com 域名解析，通了才算连接成功，不通自动换下一个节点。覆盖安装自动迁移旧设置，不用重填。\n基于开源 v2rayNG（作者 2dust）修改，遵循 GPL-3.0 许可。",
                 modifier = Modifier.padding(16.dp),
                 style = MaterialTheme.typography.bodyMedium
             )
