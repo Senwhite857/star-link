@@ -101,10 +101,10 @@ open class MainActivity : HelperBaseComponentActivity() {
             if (refreshGroups) mainViewModel.onAction(MainAction.RefreshGroups)
             if (restartService) {
                 if (mainViewModel.uiState.value.isRunning) {
-                    // Was connected (e.g. split routing toggled): reconnect automatically.
-                    // If the daemon already died, start it instead of dropping the restart.
-                    mainViewModel.markConnecting()
-                    LauncherManager.restartServiceOrStart(this, ::requestServiceStart)
+                    // Was connected (e.g. split routing toggled): reconnect only.
+                    // Never start a stopped VPN from a settings change or on
+                    // opening the app; connecting is the play button's job.
+                    LauncherManager.restartService(this)
                 } else {
                     toast("未连接，点绿色播放钮连接")
                 }

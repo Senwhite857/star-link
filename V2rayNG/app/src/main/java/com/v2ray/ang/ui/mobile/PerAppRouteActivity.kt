@@ -193,8 +193,8 @@ private fun PerAppRouteScreen(onBackClick: () -> Unit) {
                             PerAppRouteManager.setEnabled(enabled)
                             markChanged()
                             context.toast(
-                                if (enabled) "分流已开：返回主界面自动重连"
-                                else "分流已关：返回主界面自动重连"
+                                if (enabled) "分流已开：已连接会自动重连，未连接点播放钮"
+                                else "分流已关：已连接会自动重连，未连接点播放钮"
                             )
                         },
                     contentAlignment = Alignment.Center
@@ -259,7 +259,7 @@ private fun PerAppRouteScreen(onBackClick: () -> Unit) {
                 }
                 item(key = "__hint__") {
                     Text(
-                        text = "点右边选节点：直连 / 任意节点 / 自快（当前节点）。最多同时用 ${PerAppRouteManager.MAX_NODES} 个不同节点，长按一行移除。开分流自动用 Xray TUN，关掉一键切回原来方式；改完返回主界面会自动重连生效。",
+                        text = "点右边选节点：直连 / 任意节点 / 自快（当前节点）。最多同时用 ${PerAppRouteManager.MAX_NODES} 个不同节点，长按一行移除。开分流自动用 Xray TUN，关掉一键切回原来方式；改完返回主界面：已连接自动重连，未连接不会自动连，点播放钮连接。开关会记住上次选择。",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp)

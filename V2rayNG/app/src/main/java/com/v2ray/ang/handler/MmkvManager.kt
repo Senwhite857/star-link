@@ -880,6 +880,16 @@ object MmkvManager {
         return settingsStorage.encode(key, value)
     }
 
+    /** Multi-process settings: pick up writes from the daemon/UI process. */
+    fun refreshSettingsFromOuterProcess() {
+        settingsStorage.checkContentChangedByOuterProcess()
+    }
+
+    /** Flush settings to disk so a swipe-away cannot lose the last toggle. */
+    fun syncSettings() {
+        settingsStorage.sync()
+    }
+
     /**
      * Encodes the settings.
      *

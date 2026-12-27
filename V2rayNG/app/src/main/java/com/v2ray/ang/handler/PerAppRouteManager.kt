@@ -20,11 +20,17 @@ object PerAppRouteManager {
     const val TARGET_AUTO = "auto"
     const val MAX_NODES = 4
 
-    fun isEnabled(): Boolean =
-        MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_ROUTE_ENABLED, false)
+    // First install defaults OFF; afterwards the last choice is restored.
+    // Refresh first: the daemon process may hold a stale multi-process cache
+    // and would otherwise resurrect the previous ON after reopening.
+    fun isEnabled(): Boolean {
+        MmkvManager.refreshSettingsFromOuterProcess()
+        return MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_ROUTE_ENABLED, false)
+    }
 
     fun setEnabled(enabled: Boolean) {
         MmkvManager.encodeSettings(AppConfig.PREF_PER_APP_ROUTE_ENABLED, enabled)
+        MmkvManager.syncSettings()
     }
 
     fun loadMap(): Map<String, String> = parseMap(
