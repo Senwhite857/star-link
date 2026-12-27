@@ -10,6 +10,7 @@ import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
+import com.v2ray.ang.vm.autoConnectParallelism
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -46,11 +47,15 @@ class RealPingWorkerService(
     private val context: Context,
     private val guids: List<String>,
     private val onlyTcp: Boolean = false,
+    private val parallelAll: Boolean = false,
     private val onEvent: (RealPingEvent) -> Unit = {}
 ) {
     private val job = SupervisorJob()
     private val concurrency = SettingsManager.getRealPingConcurrency()
-    private val dispatcher = Executors.newFixedThreadPool(if (onlyTcp) concurrency * 2 else concurrency).asCoroutineDispatcher()
+    // 自快 (parallelAll): every node tests at the same time, no queueing one by one.
+    private val threadCount = if (parallelAll) autoConnectParallelism(guids.size)
+        else if (onlyTcp) concurrency * 2 else concurrency
+    private val dispatcher = Executors.newFixedThreadPool(threadCount).asCoroutineDispatcher()
     private val scope = CoroutineScope(job + dispatcher + CoroutineName("RealPingBatchWorker"))
 
     private val runningCount = AtomicInteger(0)
@@ -132,7 +137,7 @@ class RealPingWorkerService(
         }
     }
 
-    private fun startTcping(guid: String): Long {
+    private suspend fun startTcping(guid: String): Long {
         val retFailure = -1L
 
         val config = MmkvManager.decodeServerConfig(guid) ?: return retFailure
@@ -150,6 +155,8 @@ class RealPingWorkerService(
             return tcpTime
         }
 
-        return retFailure
+        // 自快 must not drop nodes TCP cannot measure (complex/Hysteria2/WireGuard/h3):
+        // fall back to a real-ping for those few, still in parallel with the rest.
+        return if (parallelAll) startRealPing(guid) else retFailure
     }
 }

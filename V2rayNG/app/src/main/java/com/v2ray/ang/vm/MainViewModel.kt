@@ -329,6 +329,7 @@ class MainViewModel(
             is MainServiceEvent.MeasureConfigNotify -> {
                 if (event.requestId == testRequests.bulk?.id) {
                     _uiState.update { it.copy(status = MainStatus.TestProgress(event.progress)) }
+                    if (autoPhase == AutoPhase.TESTING) setAutoLabel("全部测速中…")
                 }
             }
 
@@ -1041,7 +1042,7 @@ class MainViewModel(
         }
     }
 
-    fun testAllRealPing(onlyTcp: Boolean = false): Boolean {
+    fun testAllRealPing(onlyTcp: Boolean = false, parallelAll: Boolean = false): Boolean {
         cancelAllPing()
         val groupId = uiState.value.selectedGroupId
         val servers = currentServers()
@@ -1066,7 +1067,8 @@ class MainViewModel(
             key = AppConfig.MSG_MEASURE_CONFIG_START,
             subscriptionId = groupId,
             serverGuids = if (uiState.value.searchQuery.isNotEmpty()) serverGuids else emptyList(),
-            onlyTcp = onlyTcp
+            onlyTcp = onlyTcp,
+            parallelAll = parallelAll
         )
         _uiState.update {
             it.copy(
@@ -1100,8 +1102,11 @@ class MainViewModel(
     private fun autoConnectFastest() {
         if (autoPhase != AutoPhase.IDLE) return
         autoPhase = AutoPhase.TESTING
-        setAutoLabel("测速中…")
-        if (!testAllRealPing()) {
+        setAutoLabel("全部测速中…")
+        // All nodes TCP-test at the same time (native real-ping runs near-serially and
+        // felt one-by-one); lowest delay connects first, then real traffic + DNS verify,
+        // failing over to the next-lowest on failure.
+        if (!testAllRealPing(onlyTcp = true, parallelAll = true)) {
             finishAutoConnect()
             toastError("没有节点，先导入订阅")
         }

@@ -36,6 +36,14 @@ class AutoConnectFastestTest {
     }
 
     @Test
+    fun parallelism_allNodesAtOnceCapped() {
+        assertEquals(50, autoConnectParallelism(50))
+        assertEquals(71, autoConnectParallelism(71))
+        assertEquals(128, autoConnectParallelism(500))
+        assertEquals(1, autoConnectParallelism(0))
+    }
+
+    @Test
     fun queue_noReachableCandidates() {
         val queue = AutoConnectQueue(listOf(candidate("x", -1), candidate("y", 0)))
         assertEquals(0, queue.total)

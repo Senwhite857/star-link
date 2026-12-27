@@ -58,15 +58,15 @@ jobs:
           KEY_PASS: ${{ secrets.APP_KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.APP_KEYSTORE_ALIAS }}
         run: |
-          APK=V2rayNG/app/build/outputs/apk/playstore/release/StarLink-v1.11.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$RUNNER_TEMP/android_keystore.jks" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --ks-key-alias "$KEY_ALIAS" --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$RUNNER_TEMP/StarLink-v1.11-signed.apk" "$APK"
-          mv "$RUNNER_TEMP/StarLink-v1.11-signed.apk" "$APK"
+          APK=V2rayNG/app/build/outputs/apk/playstore/release/StarLink-v1.12.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$RUNNER_TEMP/android_keystore.jks" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --ks-key-alias "$KEY_ALIAS" --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$RUNNER_TEMP/StarLink-v1.12-signed.apk" "$APK"
+          mv "$RUNNER_TEMP/StarLink-v1.12-signed.apk" "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify -v "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK" | head -5
       - name: Publish Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK=V2rayNG/app/build/outputs/apk/playstore/release/StarLink-v1.11.apk
+          APK=V2rayNG/app/build/outputs/apk/playstore/release/StarLink-v1.12.apk
           ls -la "$APK"
-          gh release create v1.11 "$APK" --title "Star Link v1.11" --notes "Star Link v1.11 arm64. Self-update fix: more manifest sources and download mirrors so the upgrade button works when jsDelivr or GitHub is unreachable. Based on v2rayNG, GPL-3.0." || gh release upload v1.11 "$APK" --clobber
+          gh release create v1.12 "$APK" --title "Star Link v1.12" --notes "Star Link v1.12 arm64. Auto-fastest: all nodes speed-test in parallel at once, lowest delay connects first, real traffic and DNS verified, failover to next-lowest. Based on v2rayNG, GPL-3.0." || gh release upload v1.12 "$APK" --clobber

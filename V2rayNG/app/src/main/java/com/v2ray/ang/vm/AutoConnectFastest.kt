@@ -13,6 +13,9 @@ fun sortedAutoConnectCandidates(candidates: List<AutoConnectCandidate>): List<Au
         .filter { it.delayMillis > 0 }
         .sortedWith(compareBy<AutoConnectCandidate> { it.delayMillis }.thenBy { it.remarks }.thenBy { it.guid })
 
+/** Threads for 自快 parallel speed test: every node at once, capped so a huge subscription cannot flood the phone. */
+fun autoConnectParallelism(total: Int, cap: Int = 128): Int = total.coerceIn(1, cap)
+
 /**
  * Failover order for "测速选最快": hand out the fastest candidate first, then the next fastest
  * each time a connection attempt fails, until every candidate has been tried.
