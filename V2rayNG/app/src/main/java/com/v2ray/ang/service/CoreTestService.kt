@@ -133,6 +133,8 @@ class CoreTestService : Service() {
                 guids = guidsList,
                 onlyTcp = message.onlyTcp,
                 parallelAll = message.parallelAll,
+                maxParallel = message.maxParallel,
+                realPingSamples = message.realPingSamples,
                 onEvent = { event ->
                     if (activeWorkers.containsKey(worker)) {
                         handleWorkerEvent(event, message, requestId) { activeWorkers.remove(worker) }

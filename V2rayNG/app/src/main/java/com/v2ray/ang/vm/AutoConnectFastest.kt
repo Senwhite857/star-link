@@ -24,8 +24,11 @@ fun autoConnectParallelism(total: Int, cap: Int = 128): Int = total.coerceIn(1, 
  */
 fun autoConnectRealPingShortlist(
     candidates: List<AutoConnectCandidate>,
-    limit: Int = 16,
+    limit: Int = 96,
 ): List<AutoConnectCandidate> = sortedAutoConnectCandidates(candidates).take(limit.coerceAtLeast(1))
+
+/** Best of repeated real-ping samples; failures ignored unless every sample failed. */
+fun bestRealPingSample(samples: List<Long>): Long = samples.filter { it > 0 }.minOrNull() ?: -1L
 
 /**
  * Failover order for "测速选最快": hand out the fastest candidate first, then the next fastest

@@ -44,16 +44,23 @@ class AutoConnectFastestTest {
     }
 
     @Test
-    fun shortlist_lowestTcpFirstCappedAt16() {
-        // 50 Cloudflare nodes all read 72..121ms TCP; shortlist keeps the 16 lowest for real ping.
+    fun shortlist_allReachableRealPinged() {
+        // All reachable nodes get real-pinged; TCP order must not hide the true fastest.
         val candidates = (0 until 50).map { candidate("n$it", 72L + it) } +
             listOf(candidate("dead", -1), candidate("untested", 0))
         val shortlist = autoConnectRealPingShortlist(candidates.shuffled())
-        assertEquals(16, shortlist.size)
+        assertEquals(50, shortlist.size)
         assertEquals("n0", shortlist.first().guid)
-        assertEquals("n15", shortlist.last().guid)
+        assertEquals("n49", shortlist.last().guid)
         assertEquals(listOf("only"), autoConnectRealPingShortlist(listOf(candidate("only", 90))).map { it.guid })
         assertEquals(0, autoConnectRealPingShortlist(listOf(candidate("dead", -1))).size)
+    }
+
+    @Test
+    fun bestSample_ignoresFailuresAndOutliers() {
+        assertEquals(120L, bestRealPingSample(listOf(427L, 120L)))
+        assertEquals(180L, bestRealPingSample(listOf(-1L, 180L)))
+        assertEquals(-1L, bestRealPingSample(listOf(-1L, 0L)))
     }
 
     @Test

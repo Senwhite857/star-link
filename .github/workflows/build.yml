@@ -58,15 +58,15 @@ jobs:
           KEY_PASS: ${{ secrets.APP_KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.APP_KEYSTORE_ALIAS }}
         run: |
-          APK=V2rayNG/app/build/outputs/apk/playstore/release/StarLink-v1.13.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$RUNNER_TEMP/android_keystore.jks" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --ks-key-alias "$KEY_ALIAS" --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$RUNNER_TEMP/StarLink-v1.13-signed.apk" "$APK"
-          mv "$RUNNER_TEMP/StarLink-v1.13-signed.apk" "$APK"
+          APK=V2rayNG/app/build/outputs/apk/playstore/release/StarLink-v1.14.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$RUNNER_TEMP/android_keystore.jks" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --ks-key-alias "$KEY_ALIAS" --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$RUNNER_TEMP/StarLink-v1.14-signed.apk" "$APK"
+          mv "$RUNNER_TEMP/StarLink-v1.14-signed.apk" "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify -v "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK" | head -5
       - name: Publish Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK=V2rayNG/app/build/outputs/apk/playstore/release/StarLink-v1.13.apk
+          APK=V2rayNG/app/build/outputs/apk/playstore/release/StarLink-v1.14.apk
           ls -la "$APK"
-          gh release create v1.13 "$APK" --title "Star Link v1.13" --notes "Star Link v1.13 arm64. Auto-fastest two stages: TCP-test all nodes in parallel, real-ping the lowest-TCP 16 through the tunnel, connect the lowest real delay, DNS verified, failover to next-lowest. Based on v2rayNG, GPL-3.0." || gh release upload v1.13 "$APK" --clobber
+          gh release create v1.14 "$APK" --title "Star Link v1.14" --notes "Star Link v1.14 arm64. Auto-fastest distinguishes true speed: TCP-test all, then real-ping every reachable node through the tunnel twice (best sample, max 8 concurrent), connect lowest real delay, DNS verified, failover. Based on v2rayNG, GPL-3.0." || gh release upload v1.14 "$APK" --clobber

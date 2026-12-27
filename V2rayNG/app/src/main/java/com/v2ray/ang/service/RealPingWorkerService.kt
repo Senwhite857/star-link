@@ -11,6 +11,7 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.vm.autoConnectParallelism
+import com.v2ray.ang.vm.bestRealPingSample
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -48,13 +49,19 @@ class RealPingWorkerService(
     private val guids: List<String>,
     private val onlyTcp: Boolean = false,
     private val parallelAll: Boolean = false,
+    private val maxParallel: Int = 0,
+    private val realPingSamples: Int = 1,
     private val onEvent: (RealPingEvent) -> Unit = {}
 ) {
     private val job = SupervisorJob()
     private val concurrency = SettingsManager.getRealPingConcurrency()
     // 自快 (parallelAll): every node tests at the same time, no queueing one by one.
-    private val threadCount = if (parallelAll) autoConnectParallelism(guids.size)
-        else if (onlyTcp) concurrency * 2 else concurrency
+    private val threadCount = when {
+        maxParallel > 0 -> maxParallel.coerceAtMost(guids.size.coerceAtLeast(1))
+        parallelAll -> autoConnectParallelism(guids.size)
+        onlyTcp -> concurrency * 2
+        else -> concurrency
+    }
     private val dispatcher = Executors.newFixedThreadPool(threadCount).asCoroutineDispatcher()
     private val scope = CoroutineScope(job + dispatcher + CoroutineName("RealPingBatchWorker"))
 
@@ -132,9 +139,12 @@ class RealPingWorkerService(
         if (!configResult.status) {
             return retFailure
         }
-        return RealPingExecutionLimiter.run(config.configType) {
-            CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl())
+        val samples = (1..realPingSamples.coerceIn(1, 3)).map {
+            RealPingExecutionLimiter.run(config.configType) {
+                CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl())
+            }
         }
+        return bestRealPingSample(samples)
     }
 
     private suspend fun startTcping(guid: String): Long {

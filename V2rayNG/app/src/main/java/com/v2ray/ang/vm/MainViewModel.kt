@@ -368,8 +368,9 @@ class MainViewModel(
                                 setAutoLabel("真测速中…")
                                 if (!testAllRealPing(
                                         onlyTcp = false,
-                                        parallelAll = true,
-                                        onlyGuids = autoTcpShortlist.map { it.guid }
+                                        onlyGuids = autoTcpShortlist.map { it.guid },
+                                        maxParallel = 8,
+                                        realPingSamples = 2
                                     )
                                 ) {
                                     autoQueue = AutoConnectQueue(autoTcpShortlist)
@@ -1077,6 +1078,8 @@ class MainViewModel(
         onlyTcp: Boolean = false,
         parallelAll: Boolean = false,
         onlyGuids: List<String>? = null,
+        maxParallel: Int = 0,
+        realPingSamples: Int = 1,
     ): Boolean {
         cancelAllPing()
         val groupId = uiState.value.selectedGroupId
@@ -1104,7 +1107,9 @@ class MainViewModel(
             subscriptionId = groupId,
             serverGuids = if (onlyGuids != null || uiState.value.searchQuery.isNotEmpty()) serverGuids else emptyList(),
             onlyTcp = onlyTcp,
-            parallelAll = parallelAll
+            parallelAll = parallelAll,
+            maxParallel = maxParallel,
+            realPingSamples = realPingSamples
         )
         _uiState.update {
             it.copy(

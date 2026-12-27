@@ -8,6 +8,8 @@ data class TestServiceMessage(
     val serverGuids: List<String> = emptyList(),
     val onlyTcp: Boolean = false,
     /** 自快: launch every node's test at once instead of queueing behind the concurrency pool. */
-    val parallelAll: Boolean = false
+    val parallelAll: Boolean = false,
+    val maxParallel: Int = 0,
+    val realPingSamples: Int = 1
 ) : Serializable
 
