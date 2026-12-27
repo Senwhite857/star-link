@@ -1284,7 +1284,7 @@ object CoreConfigManager {
             if (outboundTag !in AppConfig.BUILTIN_OUTBOUND_TAGS &&
                 outboundTag !in existingOutboundTags
             ) {
-                LogUtil.w(AppConfig.TAG, "Per-app route outbound '$outboundTag' missing, apps fall back to default")
+                // Missing outbound: skip the rule, apps fall back to default.
                 continue
             }
             val uids = resolveUids(packages)
