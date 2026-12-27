@@ -10,6 +10,7 @@ import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.PerAppRouteManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -28,7 +29,7 @@ object CoreConfigContextBuilder {
      *
      * Null is returned only when the selected profile cannot be loaded.
      */
-    fun build(context: Context, guid: String): CoreConfigContext? {
+    fun build(context: Context, guid: String, includePerAppRoute: Boolean = true): CoreConfigContext? {
         val config = MmkvManager.decodeServerConfig(guid) ?: return null
 
         // CUSTOM: return immediately — CoreConfigManager handles this path on its own.
@@ -44,7 +45,13 @@ object CoreConfigContextBuilder {
 
         // Step 2: Resolve all non-builtin routing outbound tags.
         val routingResolvedOutbounds = resolveRoutingOutbounds()
-        val resolvedOutbounds = listOf(primaryResolvedOutbound) + routingResolvedOutbounds
+        // Step 2b: 分应用分流 nodes (skipped for speedtest configs).
+        val perAppRouteOutbounds = if (includePerAppRoute) {
+            resolvePerAppRouteOutbounds(primaryGuid = guid)
+        } else {
+            emptyList()
+        }
+        val resolvedOutbounds = listOf(primaryResolvedOutbound) + routingResolvedOutbounds + perAppRouteOutbounds
         val fallbackResolvedOutbounds = resolveFallbackOutbounds(resolvedOutbounds)
         val routingDomainRules = collectRoutingDomainRulesForDns()
         val routingRegion = calculateRoutingRegionForDns()
@@ -141,6 +148,35 @@ object CoreConfigContextBuilder {
         }
 
         return resolvedOutbounds
+    }
+
+    /**
+     * Resolve the distinct nodes referenced by 分应用分流 (map + default),
+     * capped at [PerAppRouteManager.MAX_NODES]. The primary node needs no
+     * extra outbound: 自快/current already routes via TAG_PROXY.
+     */
+    private fun resolvePerAppRouteOutbounds(primaryGuid: String): List<CoreConfigContext.ResolvedOutbound> {
+        if (!SettingsManager.isPerAppRouteActive()) {
+            return emptyList()
+        }
+        val guids = PerAppRouteManager.distinctNodeGuids(
+            PerAppRouteManager.loadMap(),
+            PerAppRouteManager.defaultTarget()
+        ).filter { it != primaryGuid }.take(PerAppRouteManager.MAX_NODES)
+        return guids.mapNotNull { guid ->
+            val config = MmkvManager.decodeServerConfig(guid) ?: run {
+                LogUtil.w(AppConfig.TAG, "Per-app route node '$guid' no longer exists, skipping")
+                return@mapNotNull null
+            }
+            val resolved = resolveOutbound(
+                PerAppRouteManager.tagForGuid(guid),
+                ProfileEntry(guid, config)
+            ) ?: run {
+                LogUtil.w(AppConfig.TAG, "Per-app route node '${config.remarks}' cannot be an outbound, skipping")
+                return@mapNotNull null
+            }
+            if (resolved.resolvedEntries.isEmpty()) null else resolved
+        }
     }
 
     private fun resolvePolicyGroupEntries(entry: ProfileEntry): List<ProfileEntry> {

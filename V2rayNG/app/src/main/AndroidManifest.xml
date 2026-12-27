@@ -155,6 +155,9 @@
             android:exported="false"
             android:windowSoftInputMode="stateUnchanged|adjustResize" />
         <activity
+            android:name=".ui.mobile.PerAppRouteActivity"
+            android:exported="false" />
+        <activity
             android:name=".ui.mobile.AppPickerActivity"
             android:exported="false" />
         <activity

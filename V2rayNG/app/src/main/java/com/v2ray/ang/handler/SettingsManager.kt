@@ -459,11 +459,34 @@ object SettingsManager {
     }
 
     /**
-     * Check if HEV TUN is being used.
-     * @return True if HEV TUN is used, false otherwise.
+     * 分应用分流 active: enabled, VPN mode, Android 10+ (process routing
+     * needs the Xray TUN inbound to see the originating UID).
+     */
+    fun isPerAppRouteActive(): Boolean {
+        return PerAppRouteManager.isEnabled()
+                && isVpnMode()
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+    }
+
+    /**
+     * Check if HEV TUN is being used (effective value: off while 分流 active).
      */
     fun isUsingHevTun(): Boolean {
+        // 分流 needs Xray TUN (hev hides the originating app), so it wins
+        // over the stored preference while on; turning 分流 off restores
+        // the exact v1.5 behaviour without touching the stored value.
+        if (isPerAppRouteActive()) {
+            return false
+        }
         return MmkvManager.decodeSettingsBool(AppConfig.PREF_USE_HEV_TUNNEL, true)
+    }
+
+    fun isRouteOnlyEnabled(): Boolean {
+        // Process routing only matches with routeOnly sniffing.
+        if (isPerAppRouteActive()) {
+            return true
+        }
+        return MmkvManager.decodeSettingsBool(AppConfig.PREF_ROUTE_ONLY_ENABLED, false)
     }
 
     /**
@@ -496,8 +519,8 @@ object SettingsManager {
             return false
         }
 
-        // Must have route only enabled
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_ROUTE_ONLY_ENABLED, false) == false) {
+        // Must have route only enabled (forced on while 分流 is active)
+        if (!isRouteOnlyEnabled()) {
             return false
         }
 

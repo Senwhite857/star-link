@@ -71,6 +71,19 @@ fun MainScreen(
             com.v2ray.ang.handler.MmkvManager.decodeSettingsString("starlink_mode") ?: "smart"
         )
     }
+    var perAppRouteEnabled by remember {
+        mutableStateOf(com.v2ray.ang.handler.PerAppRouteManager.isEnabled())
+    }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                perAppRouteEnabled = com.v2ray.ang.handler.PerAppRouteManager.isEnabled()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
         mutableStateOf<ServerDeleteTarget?>(null)
     }
@@ -285,6 +298,8 @@ fun MainScreen(
                     autoConnectLabel = uiState.autoConnectLabel,
                     starLinkMode = starLinkMode,
                     onStarLinkModeChange = { starLinkMode = it },
+                    perAppRouteEnabled = perAppRouteEnabled,
+                    onPerAppRouteClick = { onNavigate(MainDestination.PerAppRoute) },
                     onAction = onAction,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)

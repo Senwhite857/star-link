@@ -124,6 +124,7 @@ fun SubscriptionUpdateDialog(
                     isRunning = isRunning,
                     isAutoConnecting = isAutoConnecting,
                     autoConnectLabel = autoConnectLabel,
+                    showPerAppRoute = false,
                     onAction = onMainAction
                 )
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))

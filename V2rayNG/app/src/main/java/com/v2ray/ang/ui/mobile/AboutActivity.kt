@@ -129,7 +129,7 @@ fun AboutScreen(
                 onClick = { viewModel.openPrivacyPolicyUrl(context) }
             )
             Text(
-                text = "Star Link v1.5\n更新：修 DNS——节点连上但网页打不开（域名解析失败）的问题。本地 DNS 默认打开，域名改走加密 DoH 多路备用（Cloudflare/Google/Quad9 并行查询），不再靠节点转发普通 DNS。「自快」加真验证：连上后真查一次 github.com 域名解析，通了才算连接成功，不通自动换下一个节点。覆盖安装自动迁移旧设置，不用重填。\n基于开源 v2rayNG（作者 2dust）修改，遵循 GPL-3.0 许可。",
+                text = "Star Link v1.6\n更新：新增「分应用分流」——主界面点「分流」，每个应用单独选走直连、自快（当前节点）或任意节点（最多同时 4 个不同节点），其他应用也可单独定。开分流自动切换 Xray TUN，关掉一键切回原来方式；DNS 保持 v1.5 的本地 DNS+加密 DoH。\nv1.5：修 DNS——节点连上但网页打不开（域名解析失败）的问题。本地 DNS 默认打开，域名改走加密 DoH 多路备用（Cloudflare/Google/Quad9 并行查询），不再靠节点转发普通 DNS。「自快」加真验证：连上后真查一次 github.com 域名解析，通了才算连接成功，不通自动换下一个节点。覆盖安装自动迁移旧设置，不用重填。\n基于开源 v2rayNG（作者 2dust）修改，遵循 GPL-3.0 许可。",
                 modifier = Modifier.padding(16.dp),
                 style = MaterialTheme.typography.bodyMedium
             )

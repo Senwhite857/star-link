@@ -85,6 +85,8 @@ fun MainBottomBar(
     autoConnectLabel: String = "",
     starLinkMode: String = "smart",
     onStarLinkModeChange: (String) -> Unit = {},
+    perAppRouteEnabled: Boolean = false,
+    onPerAppRouteClick: () -> Unit = {},
     onAction: (MainAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -122,6 +124,8 @@ fun MainBottomBar(
                 isRunning = isRunning,
                 isAutoConnecting = isAutoConnecting,
                 autoConnectLabel = autoConnectLabel,
+                perAppRouteEnabled = perAppRouteEnabled,
+                onPerAppRouteClick = onPerAppRouteClick,
                 onAction = onAction
             )
             Box(Modifier.height(8.dp))
@@ -225,6 +229,9 @@ internal fun StarLinkModeRow(
     isRunning: Boolean,
     isAutoConnecting: Boolean,
     autoConnectLabel: String,
+    perAppRouteEnabled: Boolean = false,
+    onPerAppRouteClick: () -> Unit = {},
+    showPerAppRoute: Boolean = true,
     onAction: (MainAction) -> Unit
 ) {
     val context = LocalContext.current
@@ -283,6 +290,28 @@ internal fun StarLinkModeRow(
                 fontWeight = FontWeight.Medium,
                 maxLines = 1
             )
+        }
+        if (showPerAppRoute) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (perAppRouteEnabled) Color(0xFF16A34A)
+                        else MaterialTheme.colorScheme.surfaceContainerHigh
+                    )
+                    .clickable { onPerAppRouteClick() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "分流",
+                    color = if (perAppRouteEnabled) Color.White else MaterialTheme.colorScheme.onSurface,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1
+                )
+            }
         }
     }
 }

@@ -275,6 +275,13 @@ class CoreVpnService : VpnService(), ServiceControl {
     private fun configurePerAppProxy(builder: Builder) {
         val selfPackageName = BuildConfig.APPLICATION_ID
 
+        // 分应用分流 routes inside the core by UID, so every app must enter
+        // the TUN; the allow/disallow list would hide apps from it.
+        if (SettingsManager.isPerAppRouteActive()) {
+            builder.addDisallowedApplication(selfPackageName)
+            return
+        }
+
         // If per-app proxy is not enabled, disallow the VPN service's own package and return
         if (MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY) == false) {
             builder.addDisallowedApplication(selfPackageName)

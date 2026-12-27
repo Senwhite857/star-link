@@ -45,7 +45,7 @@ jobs:
           cd V2rayNG
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
           chmod 755 gradlew
-          ./gradlew :app:testPlaystoreDebugUnitTest --tests "com.v2ray.ang.vm.AutoConnectFastestTest" --tests "com.v2ray.ang.vm.RoutingPresetTest" -PABI_FILTERS=arm64-v8a -PNDK_VERSION="$NDK_VERSION"
+          ./gradlew :app:testPlaystoreDebugUnitTest --tests "com.v2ray.ang.vm.AutoConnectFastestTest" --tests "com.v2ray.ang.vm.RoutingPresetTest" --tests "com.v2ray.ang.handler.PerAppRouteManagerTest" -PABI_FILTERS=arm64-v8a -PNDK_VERSION="$NDK_VERSION"
       - name: Build APK
         run: |
           cd V2rayNG
@@ -58,15 +58,15 @@ jobs:
           KEY_PASS: ${{ secrets.APP_KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.APP_KEYSTORE_ALIAS }}
         run: |
-          APK=V2rayNG/app/build/outputs/apk/playstore/release/StarLink-v1.5.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$RUNNER_TEMP/android_keystore.jks" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --ks-key-alias "$KEY_ALIAS" --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$RUNNER_TEMP/StarLink-v1.5-signed.apk" "$APK"
-          mv "$RUNNER_TEMP/StarLink-v1.5-signed.apk" "$APK"
+          APK=V2rayNG/app/build/outputs/apk/playstore/release/StarLink-v1.6.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$RUNNER_TEMP/android_keystore.jks" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --ks-key-alias "$KEY_ALIAS" --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$RUNNER_TEMP/StarLink-v1.6-signed.apk" "$APK"
+          mv "$RUNNER_TEMP/StarLink-v1.6-signed.apk" "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify -v "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK" | head -5
       - name: Publish Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK=V2rayNG/app/build/outputs/apk/playstore/release/StarLink-v1.5.apk
+          APK=V2rayNG/app/build/outputs/apk/playstore/release/StarLink-v1.6.apk
           ls -la "$APK"
-          gh release create v1.5 "$APK" --title "Star Link v1.5" --notes "Star Link v1.5 arm64. DNS fix: local DNS on by default, multi-route DoH (Cloudflare/Google/Quad9, parallel), old settings migrated on upgrade. Auto-connect now verifies a real github.com DNS lookup through the core before reporting success. Based on v2rayNG, GPL-3.0." || gh release upload v1.5 "$APK" --clobber
+          gh release create v1.6 "$APK" --title "Star Link v1.6" --notes "Star Link v1.6 arm64. Per-app routing: each app can use direct, auto (current node) or any node (max 4 different nodes), other apps have their own default. Enabling switches to Xray TUN + routeOnly automatically; disabling restores the v1.5 path. DNS keeps local DNS + multi-route DoH. Based on v2rayNG, GPL-3.0." || gh release upload v1.6 "$APK" --clobber

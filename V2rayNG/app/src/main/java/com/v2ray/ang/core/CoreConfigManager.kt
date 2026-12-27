@@ -17,6 +17,7 @@ import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.PerAppRouteManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
@@ -62,7 +63,7 @@ object CoreConfigManager {
      */
     fun getV2rayConfig4Speedtest(context: Context, guid: String): ConfigResult {
         try {
-            val configContext = CoreConfigContextBuilder.build(context, guid)
+            val configContext = CoreConfigContextBuilder.build(context, guid, includePerAppRoute = false)
                 ?: return ConfigResult(
                     status = false,
                     guid = guid,
@@ -554,8 +555,7 @@ object CoreConfigManager {
         val sniffAllTlsAndHttp =
             MmkvManager.decodeSettingsBool(AppConfig.PREF_SNIFFING_ENABLED, true) != false
         inbound1.sniffing?.enabled = fakedns || sniffAllTlsAndHttp
-        inbound1.sniffing?.routeOnly =
-            MmkvManager.decodeSettingsBool(AppConfig.PREF_ROUTE_ONLY_ENABLED, false)
+        inbound1.sniffing?.routeOnly = SettingsManager.isRouteOnlyEnabled()
         if (!sniffAllTlsAndHttp) {
             inbound1.sniffing?.destOverride?.clear()
         }
@@ -1220,10 +1220,75 @@ object CoreConfigManager {
             MmkvManager.decodeSettingsString(AppConfig.PREF_ROUTING_DOMAIN_STRATEGY)
                 ?: "AsIs"
 
+        // 分应用分流 first: an app's chosen node wins over 绕陆/全局/直连
+        // user rules. The local-DNS port-53 rule is still inserted ahead of
+        // these by configureLocalDns, so DNS keeps the v1.5 DoH path.
+        appendPerAppRouteRules(configContext, v2rayConfig)
+
         val rulesetItems = MmkvManager.decodeRoutingRulesets()
         rulesetItems?.forEach { key ->
             appendRoutingUserRule(configContext, key, v2rayConfig, policyGroupBalancerTags)
         }
+
+        appendPerAppRouteDefaultRule(configContext, v2rayConfig)
+    }
+
+    private fun appendPerAppRouteRules(
+        configContext: CoreConfigContext,
+        v2rayConfig: V2rayConfig
+    ) {
+        if (!SettingsManager.isPerAppRouteActive() || !SettingsManager.canUseProcessRouting()) {
+            return
+        }
+        val groups = PerAppRouteManager.groupByOutboundTag(
+            PerAppRouteManager.loadMap(),
+            primaryGuid = configContext.guid
+        )
+        for ((outboundTag, packages) in groups) {
+            // A deleted node's outbound is absent; pointing a rule at it
+            // would stop the core from starting at all.
+            if (outboundTag !in AppConfig.BUILTIN_OUTBOUND_TAGS &&
+                v2rayConfig.outbounds.none { it.tag == outboundTag }
+            ) {
+                LogUtil.w(AppConfig.TAG, "Per-app route outbound '$outboundTag' missing, apps fall back to default")
+                continue
+            }
+            val uids = PackageUidResolver.packageNamesToUids(configContext.context, packages)
+            if (uids.isEmpty()) continue
+            v2rayConfig.routing.rules.add(
+                V2rayConfig.RoutingBean.RulesBean(
+                    process = uids,
+                    outboundTag = outboundTag,
+                    network = "tcp,udp",
+                )
+            )
+        }
+    }
+
+    /** 其他应用 default, appended after user rules so 绕陆 etc. still apply. */
+    private fun appendPerAppRouteDefaultRule(
+        configContext: CoreConfigContext,
+        v2rayConfig: V2rayConfig
+    ) {
+        if (!SettingsManager.isPerAppRouteActive() || !SettingsManager.canUseProcessRouting()) {
+            return
+        }
+        val outboundTag = PerAppRouteManager.outboundTagForTarget(
+            PerAppRouteManager.defaultTarget(),
+            primaryGuid = configContext.guid
+        )
+        if (outboundTag == AppConfig.TAG_PROXY) return
+        if (outboundTag !in AppConfig.BUILTIN_OUTBOUND_TAGS &&
+            v2rayConfig.outbounds.none { it.tag == outboundTag }
+        ) {
+            return
+        }
+        v2rayConfig.routing.rules.add(
+            V2rayConfig.RoutingBean.RulesBean(
+                outboundTag = outboundTag,
+                network = "tcp,udp",
+            )
+        )
     }
 
     internal fun buildUserRule(item: RulesetItem, resolveUids: (List<String>) -> List<String>): V2rayConfig.RoutingBean.RulesBean? {
