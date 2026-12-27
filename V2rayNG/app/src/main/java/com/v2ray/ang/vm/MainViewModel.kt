@@ -51,7 +51,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -1213,7 +1212,7 @@ class MainViewModel(
         _uiState.update { it.copy(status = MainStatus.Connecting) }
         connectingTimeoutJob?.cancel()
         connectingTimeoutJob = viewModelScope.launch {
-            delay(20_000L)
+            kotlinx.coroutines.delay(20_000L)
             if (_uiState.value.status == MainStatus.Connecting) {
                 _uiState.update {
                     it.copy(
