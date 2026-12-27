@@ -23,7 +23,8 @@ class PerAppRouteRulesTest {
         assertEquals("udp", rules[0].network)
         assertEquals(AppConfig.TAG_DIRECT, rules[1].outboundTag)
         assertEquals(listOf("uid-com.a"), rules[1].process)
-        assertEquals("split-g2", rules[2].outboundTag)
+        // Split node goes via balancer so a dead node falls back to proxy.
+        assertEquals("splitbal-g2", rules[2].balancerTag)
         assertEquals(listOf("uid-com.b"), rules[2].process)
     }
 

@@ -22,6 +22,7 @@ import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NotificationManager
+import com.v2ray.ang.handler.PerAppRouteManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.helper.MessageHelper
@@ -29,6 +30,7 @@ import com.v2ray.ang.service.DialerNativeService
 import com.v2ray.ang.service.DialerWebviewService
 import com.v2ray.ang.service.NetworkMonitor
 import com.v2ray.ang.util.LogUtil
+import com.v2ray.ang.util.PackageUidResolver
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -433,6 +435,8 @@ object CoreServiceManager {
      */
     private class XrayProcessFinder(context: Context) : ProcessFinder {
         private val cm: ConnectivityManager? = context.getSystemService(ConnectivityManager::class.java)
+        private val appContext = context.applicationContext
+        private val lookupCount = java.util.concurrent.atomic.AtomicLong(0)
 
         override fun findProcessByConnection(network: String, srcIP: String, srcPort: Long, destIP: String, destPort: Long): Long {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return -1L
@@ -442,25 +446,68 @@ object CoreServiceManager {
                 "udp" -> OsConstants.IPPROTO_UDP
                 else -> return -1L
             }
+            if (destIP.isBlank() || destPort == 0L) return -1L
 
-            if (destIP.isBlank() || destPort == 0L) {
-                LogUtil.d(AppConfig.TAG, "ProcessFinder: Find $network connection from $srcIP:$srcPort to :$destPort, (no dest)")
-                return -1L
+            // v1.9: getConnectionOwnerUid only sees sockets netd has
+            // registered; at TUN routing time a fresh TCP socket may not
+            // be visible yet and the lookup returns -1, so the process
+            // rule silently misses and traffic falls through to proxy.
+            // Retry briefly, and also try the TUN peer address (.1<->.2)
+            // in case the stack rewrote the source. No dest is logged.
+            var uid = -1L
+            var lastError: String? = null
+            val srcCandidates = linkedSetOf(srcIP, peerTunAddress(srcIP), "0.0.0.0")
+            outer@ for (attempt in 0..3) {
+                for (candidate in srcCandidates) {
+                    try {
+                        val found = cm.getConnectionOwnerUid(
+                            proto,
+                            InetSocketAddress(candidate, srcPort.toInt()),
+                            InetSocketAddress(destIP, destPort.toInt())
+                        ).toLong()
+                        if (found >= 0) {
+                            uid = found
+                            break@outer
+                        }
+                    } catch (e: Exception) {
+                        lastError = e.javaClass.simpleName
+                    }
+                }
+                if (attempt < 3) {
+                    try {
+                        Thread.sleep(40L)
+                    } catch (_: InterruptedException) {
+                        break
+                    }
+                }
             }
 
-            return try {
-                val uid = cm.getConnectionOwnerUid(
-                    proto,
-                    InetSocketAddress(srcIP, srcPort.toInt()),
-                    InetSocketAddress(destIP, destPort.toInt())
-                ).toLong()
-                LogUtil.d(AppConfig.TAG, "ProcessFinder: Find $network connection from $srcIP:$srcPort to $destIP:$destPort, uid=$uid")
-                //LogUtil.d(AppConfig.TAG, "ProcessFinder: Find $network connection from $srcIP:$srcPort to $destIP:$destPort, uid=$uid,${PackageUidResolver.uidToPackageName(uid.toString())}")
-
-                uid
-            } catch (_: Exception) {
-                -1L
+            // Visible at default log level (debug was filtered out, which
+            // hid whether lookup ran at all), throttled to avoid spam.
+            val n = lookupCount.incrementAndGet()
+            if (n <= 30 || n % 100L == 0L) {
+                val pkg = if (uid >= 0) {
+                    PackageUidResolver.uidToPackageName(uid.toString())
+                        ?: PerAppRouteManager.loadMap().keys.firstOrNull {
+                            PackageUidResolver.packageNamesToUids(appContext, listOf(it))
+                                .firstOrNull() == uid.toString()
+                        }
+                } else null
+                LogUtil.i(
+                    AppConfig.TAG,
+                    "ProcessFinder: $network uid=$uid" +
+                        (pkg?.let { " app=$it" } ?: "") +
+                        (lastError?.let { " err=$it" } ?: "") +
+                        " (#$n)"
+                )
             }
+            return uid
+        }
+
+        private fun peerTunAddress(ip: String): String = when {
+            ip.endsWith(".1") -> ip.dropLast(1) + "2"
+            ip.endsWith(".2") -> ip.dropLast(1) + "1"
+            else -> ip
         }
     }
 

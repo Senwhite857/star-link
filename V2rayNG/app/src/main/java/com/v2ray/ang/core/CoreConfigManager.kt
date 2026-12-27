@@ -1189,8 +1189,11 @@ object CoreConfigManager {
             .distinct()
         val obsTemplate = strategies.firstNotNullOfOrNull { it.observatory }
         if (obsTemplate != null && allObsSelectors.isNotEmpty()) {
+            // Keep split-routing selectors registered earlier.
+            val priorSelectors =
+                (v2rayConfig.observatory as? V2rayConfig.ObservatoryObject)?.subjectSelector ?: emptyList()
             v2rayConfig.observatory = V2rayConfig.ObservatoryObject(
-                subjectSelector = allObsSelectors,
+                subjectSelector = (allObsSelectors + priorSelectors).distinct(),
                 probeUrl = obsTemplate.probeUrl,
                 probeInterval = obsTemplate.probeInterval,
                 enableConcurrency = obsTemplate.enableConcurrency
@@ -1248,10 +1251,42 @@ object CoreConfigManager {
             primaryGuid = configContext.guid
         )
         val existingTags = v2rayConfig.outbounds.mapTo(mutableSetOf()) { it.tag }
-        v2rayConfig.routing.rules.addAll(
-            buildPerAppRouteRules(groups, existingTags) { packages ->
-                PackageUidResolver.packageNamesToUids(configContext.context, packages)
+        val rules = buildPerAppRouteRules(groups, existingTags) { packages ->
+            PackageUidResolver.packageNamesToUids(configContext.context, packages)
+        }
+        v2rayConfig.routing.rules.addAll(rules)
+
+        val splitTags = groups.keys.filter { it.startsWith("split-") && it in existingTags }
+        if (splitTags.isNotEmpty()) {
+            val balancers = v2rayConfig.routing.balancers?.toMutableList() ?: mutableListOf()
+            splitTags.forEach { tag ->
+                balancers.add(
+                    V2rayConfig.RoutingBean.BalancerBean(
+                        tag = "splitbal-" + tag.removePrefix("split-"),
+                        selector = listOf(tag),
+                        fallbackTag = AppConfig.TAG_PROXY,
+                        strategy = V2rayConfig.RoutingBean.StrategyObject(type = "leastPing")
+                    )
+                )
             }
+            v2rayConfig.routing.balancers = balancers
+            val probeUrl = MmkvManager.decodeSettingsString(AppConfig.PREF_DELAY_TEST_URL)
+                ?: AppConfig.DELAY_TEST_URL
+            val existingObs = v2rayConfig.observatory as? V2rayConfig.ObservatoryObject
+            v2rayConfig.observatory = V2rayConfig.ObservatoryObject(
+                subjectSelector = ((existingObs?.subjectSelector ?: emptyList()) + splitTags).distinct(),
+                probeUrl = existingObs?.probeUrl ?: probeUrl,
+                probeInterval = existingObs?.probeInterval ?: "30s",
+                enableConcurrency = true
+            )
+        }
+        // Visible summary (no destinations): proves which UID rules the
+        // core actually received, at the default log level.
+        LogUtil.i(
+            AppConfig.TAG,
+            "PerAppRoute: " + rules.joinToString("; ") { rule ->
+                "process=${rule.process} -> ${rule.balancerTag ?: rule.outboundTag}"
+            } + " outbounds=$existingTags"
         )
     }
 
@@ -1289,13 +1324,27 @@ object CoreConfigManager {
             }
             val uids = resolveUids(packages)
             if (uids.isEmpty()) continue
-            rules.add(
-                V2rayConfig.RoutingBean.RulesBean(
-                    process = uids,
-                    outboundTag = outboundTag,
-                    network = "tcp,udp",
+            // A chosen split node whose data path is dead must not take
+            // the app offline (ERR_CONNECTION_CLOSED): route via a
+            // balancer that falls back to the primary node when the
+            // observatory probe marks the split node dead.
+            if (outboundTag.startsWith("split-")) {
+                rules.add(
+                    V2rayConfig.RoutingBean.RulesBean(
+                        process = uids,
+                        balancerTag = "splitbal-" + outboundTag.removePrefix("split-"),
+                        network = "tcp,udp",
+                    )
                 )
-            )
+            } else {
+                rules.add(
+                    V2rayConfig.RoutingBean.RulesBean(
+                        process = uids,
+                        outboundTag = outboundTag,
+                        network = "tcp,udp",
+                    )
+                )
+            }
         }
         return rules
     }

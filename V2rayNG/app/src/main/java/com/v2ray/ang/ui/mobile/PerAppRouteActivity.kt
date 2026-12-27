@@ -66,6 +66,7 @@ import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.util.AppIconFetcher
 import com.v2ray.ang.util.AppManagerUtil
+import com.v2ray.ang.util.PackageUidResolver
 
 /**
  * 分应用分流 (v1.6): one row per app, node capsule on the right,
@@ -216,7 +217,9 @@ private fun PerAppRouteScreen(onBackClick: () -> Unit) {
                     RouteRow(
                         packageName = packageName,
                         appName = appNameByPackage[packageName] ?: packageName,
-                        sub = packageName,
+                        sub = packageName + (PackageUidResolver.packageNamesToUids(
+                            context, listOf(packageName)
+                        ).firstOrNull()?.let { " · UID $it" } ?: " · UID 未找到"),
                         capsule = targetLabel(routeMap[packageName] ?: PerAppRouteManager.TARGET_AUTO),
                         onCapsuleClick = { pickingFor = packageName },
                         onLongClick = {
