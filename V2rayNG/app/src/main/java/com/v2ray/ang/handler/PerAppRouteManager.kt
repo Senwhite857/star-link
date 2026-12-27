@@ -20,7 +20,7 @@ object PerAppRouteManager {
     const val TARGET_AUTO = "auto"
     const val MAX_NODES = 4
 
-    // First install defaults OFF; afterwards the last choice is restored.
+    // Opening the app resets to OFF; manual ON is a session choice.
     // Refresh first: the daemon process may hold a stale multi-process cache
     // and would otherwise resurrect the previous ON after reopening.
     fun isEnabled(): Boolean {

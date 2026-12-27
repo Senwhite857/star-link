@@ -11,6 +11,7 @@ object SettingsChangeManager {
 
     private val restartService = AtomicBoolean(false)
     private val setupGroupTab = AtomicBoolean(false)
+    private val perAppRouteTurnedOn = AtomicBoolean(false)
 
     // Keys that affect only UI behavior and do not require core service restart.
     private val uiOnlyKeys = setOf(
@@ -44,6 +45,14 @@ object SettingsChangeManager {
      */
     fun consumeRestartService(): Boolean =
         restartService.compareAndSet(true, false)
+
+    /** Manual split ON in the settings page: chain-start VPN on return. */
+    fun makePerAppRouteTurnedOn() {
+        perAppRouteTurnedOn.set(true)
+    }
+
+    fun consumePerAppRouteTurnedOn(): Boolean =
+        perAppRouteTurnedOn.compareAndSet(true, false)
 
     fun makeSetupGroupTab() {
         setupGroupTab.set(true)

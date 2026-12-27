@@ -96,17 +96,22 @@ open class MainActivity : HelperBaseComponentActivity() {
     protected val settingsActivityLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             val restartService = SettingsChangeManager.consumeRestartService()
+            val splitTurnedOn = SettingsChangeManager.consumePerAppRouteTurnedOn()
             val refreshGroups = SettingsChangeManager.consumeSetupGroupTab()
             mainViewModel.refreshUiSettings()
             if (refreshGroups) mainViewModel.onAction(MainAction.RefreshGroups)
             if (restartService) {
-                if (mainViewModel.uiState.value.isRunning) {
-                    // Was connected (e.g. split routing toggled): reconnect only.
-                    // Never start a stopped VPN from a settings change or on
-                    // opening the app; connecting is the play button's job.
-                    LauncherManager.restartService(this)
-                } else {
-                    toast("未连接，点绿色播放钮连接")
+                when {
+                    mainViewModel.uiState.value.isRunning -> {
+                        // Already connected: reconnect with the new setting.
+                        LauncherManager.restartService(this)
+                    }
+                    splitTurnedOn -> {
+                        // Manual split ON chain-starts the VPN.
+                        mainViewModel.markConnecting()
+                        requestServiceStart()
+                    }
+                    else -> toast("未连接，点绿色播放钮连接")
                 }
             }
         }
@@ -177,6 +182,21 @@ open class MainActivity : HelperBaseComponentActivity() {
             MainAction.RestartService -> {
                 mainViewModel.markConnecting()
                 LauncherManager.restartServiceOrStart(this, ::requestServiceStart)
+            }
+            is MainAction.TogglePerAppRoute -> {
+                // Main split button is the switch: ON chain-starts VPN,
+                // OFF reconnects normally if connected. Opening the app
+                // never reaches here, so it never auto-connects.
+                if (action.enabled) {
+                    mainViewModel.markConnecting()
+                    if (mainViewModel.uiState.value.isRunning) {
+                        LauncherManager.restartService(this)
+                    } else {
+                        requestServiceStart()
+                    }
+                } else if (mainViewModel.uiState.value.isRunning) {
+                    LauncherManager.restartService(this)
+                }
             }
             MainAction.LocateSelectedServer -> mainViewModel.triggerLocateSelectedServer()
             MainAction.Exit -> {

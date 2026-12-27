@@ -508,6 +508,7 @@ class MainViewModel(
             MainAction.ImportConfigLocal,
             is MainAction.ImportManually,
             MainAction.RestartService,
+            is MainAction.TogglePerAppRoute,
             MainAction.LocateSelectedServer,
             is MainAction.EditServer -> {
                 // Handled by Activity via its onAction lambda

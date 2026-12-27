@@ -7,6 +7,7 @@ import androidx.work.WorkManager
 import com.v2ray.ang.AppConfig.ANG_PACKAGE
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.PerAppRouteManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
 
@@ -25,6 +26,16 @@ class AngApplication : Application() {
         application = this
     }
 
+    private fun isMainProcess(): Boolean {
+        val processName = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            Application.getProcessName()
+        } else {
+            val manager = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            manager.runningAppProcesses?.firstOrNull { it.pid == android.os.Process.myPid() }?.processName
+        }
+        return processName == packageName
+    }
+
     private val workManagerConfiguration: Configuration = Configuration.Builder()
         .setDefaultProcessName("${ANG_PACKAGE}:bg")
         .build()
@@ -36,6 +47,12 @@ class AngApplication : Application() {
         super.onCreate()
 
         MmkvManager.initialize(this)
+
+        // Opening the app: split routing starts OFF (grey), never auto-connect.
+        // Only the main process resets; the daemon must not kill a live split.
+        if (isMainProcess()) {
+            PerAppRouteManager.setEnabled(false)
+        }
 
         AppLocaleManager.initialize(this)
 

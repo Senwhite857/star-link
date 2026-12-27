@@ -299,7 +299,13 @@ fun MainScreen(
                     starLinkMode = starLinkMode,
                     onStarLinkModeChange = { starLinkMode = it },
                     perAppRouteEnabled = perAppRouteEnabled,
-                    onPerAppRouteClick = { onNavigate(MainDestination.PerAppRoute) },
+                    onPerAppRouteClick = {
+                        val next = !perAppRouteEnabled
+                        perAppRouteEnabled = next
+                        com.v2ray.ang.handler.PerAppRouteManager.setEnabled(next)
+                        onAction(com.v2ray.ang.ui.mobile.main.MainAction.TogglePerAppRoute(next))
+                    },
+                    onPerAppRouteLongClick = { onNavigate(MainDestination.PerAppRoute) },
                     onAction = onAction,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)

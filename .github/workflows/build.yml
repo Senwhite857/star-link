@@ -69,4 +69,4 @@ jobs:
         run: |
           APK=V2rayNG/app/build/outputs/apk/playstore/release/StarLink-v1.10.apk
           ls -la "$APK"
-          gh release create v1.10 "$APK" --title "Star Link v1.10" --notes "Star Link v1.10 arm64. Split-routing switch now remembers the last ON/OFF choice (first install OFF, multi-process cache refreshed and flushed), and opening the app or toggling split routing never auto-starts the VPN; only the play button connects, settings changes reconnect only when already connected. Based on v2rayNG, GPL-3.0." || gh release upload v1.10 "$APK" --clobber
+          gh release create v1.10 "$APK" --title "Star Link v1.10" --notes "Star Link v1.10 arm64. Opening the app split routing is OFF (grey) and VPN does not auto-connect. Main split button is the switch: tap green ON chain-starts VPN with split routing, tap again grey OFF; long-press opens split settings. Split page ON/OFF stays in sync. Based on v2rayNG, GPL-3.0." || gh release upload v1.10 "$APK" --clobber

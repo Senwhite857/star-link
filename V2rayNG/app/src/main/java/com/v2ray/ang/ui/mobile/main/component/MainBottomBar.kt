@@ -3,7 +3,9 @@ package com.v2ray.ang.ui.mobile.main.component
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,6 +87,7 @@ fun MainBottomBar(
     onStarLinkModeChange: (String) -> Unit = {},
     perAppRouteEnabled: Boolean = false,
     onPerAppRouteClick: () -> Unit = {},
+    onPerAppRouteLongClick: () -> Unit = {},
     onAction: (MainAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -124,6 +127,7 @@ fun MainBottomBar(
                 autoConnectLabel = autoConnectLabel,
                 perAppRouteEnabled = perAppRouteEnabled,
                 onPerAppRouteClick = onPerAppRouteClick,
+                onPerAppRouteLongClick = onPerAppRouteLongClick,
                 onAction = onAction
             )
             Box(Modifier.height(8.dp))
@@ -219,6 +223,7 @@ fun MainBottomBar(
 
 
 /** 绕陆 / 全局 / 直连 / 自快 — shared by the bottom bar and the subscription dialog. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun StarLinkModeRow(
     mode: String,
@@ -228,6 +233,7 @@ internal fun StarLinkModeRow(
     autoConnectLabel: String,
     perAppRouteEnabled: Boolean = false,
     onPerAppRouteClick: () -> Unit = {},
+    onPerAppRouteLongClick: () -> Unit = {},
     showPerAppRoute: Boolean = true,
     onAction: (MainAction) -> Unit
 ) {
@@ -298,11 +304,11 @@ internal fun StarLinkModeRow(
                         if (perAppRouteEnabled) Color(0xFF16A34A)
                         else MaterialTheme.colorScheme.surfaceContainerHigh
                     )
-                    .clickable { onPerAppRouteClick() },
+                    .combinedClickable(onClick = { onPerAppRouteClick() }, onLongClick = { onPerAppRouteLongClick() }),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "分流",
+                    text = if (perAppRouteEnabled) "分流开" else "分流关",
                     color = if (perAppRouteEnabled) Color.White else MaterialTheme.colorScheme.onSurface,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
