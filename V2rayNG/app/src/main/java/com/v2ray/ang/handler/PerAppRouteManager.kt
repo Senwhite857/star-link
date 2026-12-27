@@ -45,7 +45,14 @@ object PerAppRouteManager {
 
     internal fun parseMap(json: String?): Map<String, String> {
         if (json.isNullOrBlank()) return emptyMap()
-        val obj = JsonUtil.parseString(json) ?: return emptyMap()
+        // Parse directly instead of JsonUtil.parseString: a corrupt stored
+        // value must yield an empty map, never crash config building.
+        val obj = try {
+            com.google.gson.JsonParser.parseString(json)
+                .takeIf { it.isJsonObject }?.asJsonObject
+        } catch (_: Exception) {
+            null
+        } ?: return emptyMap()
         val result = linkedMapOf<String, String>()
         for ((pkg, value) in obj.entrySet()) {
             val target = value?.takeIf { it.isJsonPrimitive }?.asString
