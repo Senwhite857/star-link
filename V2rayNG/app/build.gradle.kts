@@ -24,8 +24,8 @@ android {
         applicationId = "com.sen.starlink"
         minSdk = 24
         targetSdk = 35
-        versionCode = 13
-        versionName = "1.12"
+        versionCode = 14
+        versionName = "1.13"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {

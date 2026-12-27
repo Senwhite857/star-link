@@ -17,6 +17,17 @@ fun sortedAutoConnectCandidates(candidates: List<AutoConnectCandidate>): List<Au
 fun autoConnectParallelism(total: Int, cap: Int = 128): Int = total.coerceIn(1, cap)
 
 /**
+ * Stage 2 of 自快: TCP delay only measures phone -> node edge (Cloudflare anycast nodes all
+ * read ~70ms yet real traffic through them varies 100-500ms), so picking by TCP alone picks
+ * an arbitrary node. Shortlist the lowest-TCP nodes and real-ping those through the tunnel;
+ * the lowest real delay wins.
+ */
+fun autoConnectRealPingShortlist(
+    candidates: List<AutoConnectCandidate>,
+    limit: Int = 16,
+): List<AutoConnectCandidate> = sortedAutoConnectCandidates(candidates).take(limit.coerceAtLeast(1))
+
+/**
  * Failover order for "测速选最快": hand out the fastest candidate first, then the next fastest
  * each time a connection attempt fails, until every candidate has been tried.
  */

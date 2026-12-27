@@ -222,6 +222,10 @@ class MainViewModel(
     private var autoPhase = AutoPhase.IDLE
     private var autoQueue: AutoConnectQueue? = null
     private var autoTimeoutJob: Job? = null
+    // 自快 two stages: TCP-test all -> real-ping the lowest-TCP shortlist -> lowest real delay.
+    private var autoRealPingStage = false
+    private var autoTcpShortlist: List<AutoConnectCandidate> = emptyList()
+    private val autoTestResults = linkedMapOf<String, Long>()
 
     /** Activity collects this to start/restart the service (it owns the VPN permission flow). */
     private val _autoConnectRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -329,7 +333,9 @@ class MainViewModel(
             is MainServiceEvent.MeasureConfigNotify -> {
                 if (event.requestId == testRequests.bulk?.id) {
                     _uiState.update { it.copy(status = MainStatus.TestProgress(event.progress)) }
-                    if (autoPhase == AutoPhase.TESTING) setAutoLabel("全部测速中…")
+                    if (autoPhase == AutoPhase.TESTING) {
+                        setAutoLabel(if (autoRealPingStage) "真测速中…" else "全部测速中…")
+                    }
                 }
             }
 
@@ -340,24 +346,48 @@ class MainViewModel(
                     scheduledFlush?.cancelAndJoin()
                     if (testRequests.bulk?.id != request.id) return@launch
                     flushPendingTestResults(request)
-                    // Capture candidates before onTestsFinished clears/reloads the cache.
-                    val candidates = cacheMutex.withLock {
-                        groupDataCache[request.groupId].orEmpty().map { server ->
-                            AutoConnectCandidate(
-                                guid = server.guid,
-                                remarks = server.profile.remarks,
-                                delayMillis = server.testDelayMillis
-                            )
-                        }
+                    // Candidates come from this run's own results, not the cache:
+                    // onTestsFinished clears/reloads the cache and would race the pick.
+                    val remarksByGuid = currentServers().associate { it.guid to it.profile.remarks }
+                    val candidates = autoTestResults.map { (guid, delay) ->
+                        AutoConnectCandidate(guid, remarksByGuid[guid].orEmpty(), delay)
                     }
                     onTestsFinished(request.id)
                     if (autoPhase == AutoPhase.TESTING) {
-                        autoQueue = AutoConnectQueue(candidates)
-                        if (autoQueue?.total == 0) {
-                            finishAutoConnect()
-                            toastError("没有可用节点，全部测速失败")
+                        if (!autoRealPingStage) {
+                            // Stage 1 was TCP only (phone -> node edge). Cloudflare anycast
+                            // nodes all read ~70ms TCP while real traffic varies widely, so
+                            // real-ping the lowest-TCP shortlist through the tunnel first.
+                            autoTcpShortlist = autoConnectRealPingShortlist(candidates)
+                            if (autoTcpShortlist.isEmpty()) {
+                                finishAutoConnect()
+                                toastError("没有可用节点，全部测速失败")
+                            } else {
+                                autoRealPingStage = true
+                                autoTestResults.clear()
+                                setAutoLabel("真测速中…")
+                                if (!testAllRealPing(
+                                        onlyTcp = false,
+                                        parallelAll = true,
+                                        onlyGuids = autoTcpShortlist.map { it.guid }
+                                    )
+                                ) {
+                                    autoQueue = AutoConnectQueue(autoTcpShortlist)
+                                    connectNextAutoCandidate(first = true)
+                                }
+                            }
                         } else {
-                            connectNextAutoCandidate(first = true)
+                            // Stage 2 delays are real through-tunnel delays; lowest wins.
+                            // If every real ping failed, fall back to TCP order.
+                            val realQueue = AutoConnectQueue(candidates)
+                            autoQueue = if (realQueue.total > 0) realQueue
+                            else AutoConnectQueue(autoTcpShortlist)
+                            if (autoQueue?.total == 0) {
+                                finishAutoConnect()
+                                toastError("没有可用节点，全部测速失败")
+                            } else {
+                                connectNextAutoCandidate(first = true)
+                            }
                         }
                     }
                 }
@@ -380,6 +410,7 @@ class MainViewModel(
 
     private fun queueTestResult(result: RealPingResult, request: MainTestRequests.Bulk) {
         pendingTestResults[result.guid] = result.delayMillis
+        if (autoPhase == AutoPhase.TESTING) autoTestResults[result.guid] = result.delayMillis
         if (testResultFlushJob?.isActive == true) return
 
         testResultFlushJob = viewModelScope.launch {
@@ -1042,22 +1073,27 @@ class MainViewModel(
         }
     }
 
-    fun testAllRealPing(onlyTcp: Boolean = false, parallelAll: Boolean = false): Boolean {
+    fun testAllRealPing(
+        onlyTcp: Boolean = false,
+        parallelAll: Boolean = false,
+        onlyGuids: List<String>? = null,
+    ): Boolean {
         cancelAllPing()
         val groupId = uiState.value.selectedGroupId
-        val servers = currentServers()
+        val servers = currentServers().filter { onlyGuids == null || it.guid in onlyGuids }
         if (servers.isEmpty()) {
             return false
         }
         val serverGuids = servers.map { it.guid }
+        val resetGuids = serverGuids.toHashSet()
         mutableServerGroupState(groupId).update { current ->
             current.copy(
                 servers = current.servers.map { server ->
-                    if (server.testDelayMillis == 0L) server
+                    if (server.guid !in resetGuids || server.testDelayMillis == 0L) server
                     else server.copy(testDelayMillis = 0L)
                 },
                 rows = current.rows.map { row ->
-                    if (row.testDelayMillis == 0L) row
+                    if (row.guid !in resetGuids || row.testDelayMillis == 0L) row
                     else row.copy(testDelayMillis = 0L)
                 }
             )
@@ -1066,7 +1102,7 @@ class MainViewModel(
         val message = TestServiceMessage(
             key = AppConfig.MSG_MEASURE_CONFIG_START,
             subscriptionId = groupId,
-            serverGuids = if (uiState.value.searchQuery.isNotEmpty()) serverGuids else emptyList(),
+            serverGuids = if (onlyGuids != null || uiState.value.searchQuery.isNotEmpty()) serverGuids else emptyList(),
             onlyTcp = onlyTcp,
             parallelAll = parallelAll
         )
@@ -1079,7 +1115,6 @@ class MainViewModel(
         bulkTestJob = viewModelScope.launch {
             withContext(ioDispatcher) {
                 clearAllTestDelayResults(serverGuids)
-                val resetGuids = serverGuids.toHashSet()
                 cacheMutex.withLock {
                     groupDataCache[groupId]?.let { cached ->
                         groupDataCache[groupId] = cached.map { server ->
@@ -1102,10 +1137,13 @@ class MainViewModel(
     private fun autoConnectFastest() {
         if (autoPhase != AutoPhase.IDLE) return
         autoPhase = AutoPhase.TESTING
+        autoRealPingStage = false
+        autoTcpShortlist = emptyList()
+        autoTestResults.clear()
         setAutoLabel("全部测速中…")
-        // All nodes TCP-test at the same time (native real-ping runs near-serially and
-        // felt one-by-one); lowest delay connects first, then real traffic + DNS verify,
-        // failing over to the next-lowest on failure.
+        // Stage 1: all nodes TCP-test at the same time. Stage 2 (on finish): real-ping
+        // the lowest-TCP shortlist through the tunnel and connect the lowest real delay,
+        // then verify traffic + DNS, failing over to the next-lowest on failure.
         if (!testAllRealPing(onlyTcp = true, parallelAll = true)) {
             finishAutoConnect()
             toastError("没有节点，先导入订阅")
@@ -1153,6 +1191,9 @@ class MainViewModel(
         autoTimeoutJob?.cancel()
         autoTimeoutJob = null
         autoPhase = AutoPhase.IDLE
+        autoRealPingStage = false
+        autoTcpShortlist = emptyList()
+        autoTestResults.clear()
         autoQueue?.clear()
         autoQueue = null
         _uiState.update { it.copy(isAutoConnecting = false, autoConnectLabel = "") }
