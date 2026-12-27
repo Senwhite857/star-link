@@ -99,7 +99,16 @@ open class MainActivity : HelperBaseComponentActivity() {
             val refreshGroups = SettingsChangeManager.consumeSetupGroupTab()
             mainViewModel.refreshUiSettings()
             if (refreshGroups) mainViewModel.onAction(MainAction.RefreshGroups)
-            if (restartService) LauncherManager.restartService(this)
+            if (restartService) {
+                if (mainViewModel.uiState.value.isRunning) {
+                    // Was connected (e.g. split routing toggled): reconnect automatically.
+                    // If the daemon already died, start it instead of dropping the restart.
+                    mainViewModel.markConnecting()
+                    LauncherManager.restartServiceOrStart(this, ::requestServiceStart)
+                } else {
+                    toast("未连接，点绿色播放钮连接")
+                }
+            }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -165,7 +174,10 @@ open class MainActivity : HelperBaseComponentActivity() {
             MainAction.ImportQRcode -> qrScanner.launch(Unit)
             MainAction.ImportConfigLocal -> importConfigLocal()
             is MainAction.ImportManually -> importManually(action.type)
-            MainAction.RestartService -> LauncherManager.restartServiceOrStart(this, ::requestServiceStart)
+            MainAction.RestartService -> {
+                mainViewModel.markConnecting()
+                LauncherManager.restartServiceOrStart(this, ::requestServiceStart)
+            }
             MainAction.LocateSelectedServer -> mainViewModel.triggerLocateSelectedServer()
             MainAction.Exit -> {
                 LauncherManager.stopService(this)
@@ -206,6 +218,7 @@ open class MainActivity : HelperBaseComponentActivity() {
             mainViewModel.cancelAutoConnect()
             LauncherManager.stopService(this)
         } else {
+            mainViewModel.markConnecting()
             requestServiceStart()
         }
     }

@@ -51,6 +51,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -414,6 +415,7 @@ class MainViewModel(
     internal fun formatStatus(status: MainStatus): String = when (status) {
         MainStatus.Disconnected -> getString(R.string.connection_not_connected)
         MainStatus.Connected -> getString(R.string.connection_connected)
+        MainStatus.Connecting -> getString(R.string.connection_connecting)
         MainStatus.Testing -> getString(R.string.connection_test_testing)
         is MainStatus.TestProgress -> getString(
             R.string.connection_running_task_left,
@@ -1204,6 +1206,25 @@ class MainViewModel(
     }
 
     // ---------- Running state ----------
+    private var connectingTimeoutJob: Job? = null
+
+    /** Shows 连接中 until the daemon reports running; falls back to 未连接 if it never does. */
+    fun markConnecting() {
+        _uiState.update { it.copy(status = MainStatus.Connecting) }
+        connectingTimeoutJob?.cancel()
+        connectingTimeoutJob = viewModelScope.launch {
+            delay(20_000L)
+            if (_uiState.value.status == MainStatus.Connecting) {
+                _uiState.update {
+                    it.copy(
+                        status = if (it.isRunning) MainStatus.Connected
+                        else MainStatus.Disconnected
+                    )
+                }
+            }
+        }
+    }
+
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true) {
         if (!running || clearTestingText) testRequests.invalidateCurrent()
         _uiState.update { state ->
@@ -1211,7 +1232,9 @@ class MainViewModel(
                 isRunning = running,
                 isTesting = testRequests.isTesting,
                 status = if (!clearTestingText && state.isRunning == running) state.status
-                else if (running) MainStatus.Connected else MainStatus.Disconnected
+                else if (running) MainStatus.Connected
+                else if (state.status == MainStatus.Connecting) MainStatus.Connecting
+                else MainStatus.Disconnected
             )
         }
     }

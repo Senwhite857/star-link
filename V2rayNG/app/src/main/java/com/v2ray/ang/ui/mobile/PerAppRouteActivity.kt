@@ -192,8 +192,8 @@ private fun PerAppRouteScreen(onBackClick: () -> Unit) {
                             PerAppRouteManager.setEnabled(enabled)
                             markChanged()
                             context.toast(
-                                if (enabled) "分流已开：自动切换为 Xray TUN，连接后生效"
-                                else "分流已关：已切回原来的连接方式"
+                                if (enabled) "分流已开：返回主界面自动重连"
+                                else "分流已关：返回主界面自动重连"
                             )
                         },
                     contentAlignment = Alignment.Center
