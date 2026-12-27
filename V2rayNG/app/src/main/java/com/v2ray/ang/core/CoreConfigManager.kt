@@ -552,7 +552,10 @@ object CoreConfigManager {
             inbound1.settings?.accounts = null
         }
         val fakedns = MmkvManager.decodeSettingsBool(AppConfig.PREF_FAKE_DNS_ENABLED) == true
-        val sniffAllTlsAndHttp =
+        // 分应用分流 process routing needs sniffing on (routeOnly) even if
+        // the user turned sniffing off for the hev path.
+        val perAppRoute = SettingsManager.isPerAppRouteActive()
+        val sniffAllTlsAndHttp = perAppRoute ||
             MmkvManager.decodeSettingsBool(AppConfig.PREF_SNIFFING_ENABLED, true) != false
         inbound1.sniffing?.enabled = fakedns || sniffAllTlsAndHttp
         inbound1.sniffing?.routeOnly = SettingsManager.isRouteOnlyEnabled()
@@ -1244,18 +1247,49 @@ object CoreConfigManager {
             PerAppRouteManager.loadMap(),
             primaryGuid = configContext.guid
         )
+        val existingTags = v2rayConfig.outbounds.mapTo(mutableSetOf()) { it.tag }
+        v2rayConfig.routing.rules.addAll(
+            buildPerAppRouteRules(groups, existingTags) { packages ->
+                PackageUidResolver.packageNamesToUids(configContext.context, packages)
+            }
+        )
+    }
+
+    /**
+     * Rules for 分应用分流, in matching order.
+     *
+     * The UDP/443 (QUIC) block must come first: every routing preset puts
+     * it ahead of its proxy rules because the nodes cannot carry UDP, and
+     * browsers must fall back to TCP. In v1.6 the process rules jumped
+     * ahead of the preset block, so a split app's QUIC went into its node
+     * as UDP and the page died with ERR_CONNECTION_CLOSED instead of
+     * falling back. The port-53 DNS hijack is still inserted ahead of
+     * these rules by configureLocalDns.
+     */
+    internal fun buildPerAppRouteRules(
+        groups: Map<String, List<String>>,
+        existingOutboundTags: Set<String>,
+        resolveUids: (List<String>) -> List<String>
+    ): List<V2rayConfig.RoutingBean.RulesBean> {
+        val rules = mutableListOf(
+            V2rayConfig.RoutingBean.RulesBean(
+                outboundTag = AppConfig.TAG_BLOCKED,
+                port = "443",
+                network = "udp",
+            )
+        )
         for ((outboundTag, packages) in groups) {
             // A deleted node's outbound is absent; pointing a rule at it
             // would stop the core from starting at all.
             if (outboundTag !in AppConfig.BUILTIN_OUTBOUND_TAGS &&
-                v2rayConfig.outbounds.none { it.tag == outboundTag }
+                outboundTag !in existingOutboundTags
             ) {
                 LogUtil.w(AppConfig.TAG, "Per-app route outbound '$outboundTag' missing, apps fall back to default")
                 continue
             }
-            val uids = PackageUidResolver.packageNamesToUids(configContext.context, packages)
+            val uids = resolveUids(packages)
             if (uids.isEmpty()) continue
-            v2rayConfig.routing.rules.add(
+            rules.add(
                 V2rayConfig.RoutingBean.RulesBean(
                     process = uids,
                     outboundTag = outboundTag,
@@ -1263,6 +1297,7 @@ object CoreConfigManager {
                 )
             )
         }
+        return rules
     }
 
     /** 其他应用 default, appended after user rules so 绕陆 etc. still apply. */

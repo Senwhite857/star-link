@@ -455,7 +455,11 @@ object SettingsManager {
      * Get the VPN MTU from settings, defaulting to AppConfig.VPN_MTU.
      */
     fun getVpnMtu(): Int {
-        return Utils.parseInt(MmkvManager.decodeSettingsString(AppConfig.PREF_VPN_MTU), AppConfig.VPN_MTU)
+        val mtu = Utils.parseInt(MmkvManager.decodeSettingsString(AppConfig.PREF_VPN_MTU), AppConfig.VPN_MTU)
+        // 分应用分流 runs the Xray TUN stack instead of hev; cap the MTU so
+        // full-size packets plus tunnel overhead do not fragment on the
+        // node path. Builder and TUN inbound both read this value.
+        return if (isPerAppRouteActive()) minOf(mtu, 1400) else mtu
     }
 
     /**
