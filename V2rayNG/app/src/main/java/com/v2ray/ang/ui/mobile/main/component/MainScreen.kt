@@ -74,11 +74,17 @@ fun MainScreen(
     var perAppRouteEnabled by remember {
         mutableStateOf(com.v2ray.ang.handler.PerAppRouteManager.isEnabled())
     }
+    // All five bottom buttons are switches: open = all grey OFF, tap one
+    // highlights + chain-connects, tap again greys + closes. Mutually exclusive.
+    val activeButtonState = remember { mutableStateOf<String?>(null) }
+    var activeButton by activeButtonState
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 perAppRouteEnabled = com.v2ray.ang.handler.PerAppRouteManager.isEnabled()
+                if (perAppRouteEnabled) activeButtonState.value = "split"
+                else if (activeButtonState.value == "split") activeButtonState.value = null
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -299,11 +305,18 @@ fun MainScreen(
                     starLinkMode = starLinkMode,
                     onStarLinkModeChange = { starLinkMode = it },
                     perAppRouteEnabled = perAppRouteEnabled,
-                    onPerAppRouteClick = {
-                        val next = !perAppRouteEnabled
-                        perAppRouteEnabled = next
-                        com.v2ray.ang.handler.PerAppRouteManager.setEnabled(next)
-                        onAction(com.v2ray.ang.ui.mobile.main.MainAction.TogglePerAppRoute(next))
+                    activeButton = activeButton,
+                    onButtonToggle = { key ->
+                        val turningOn = activeButton != key
+                        activeButton = if (turningOn) key else null
+                        perAppRouteEnabled = turningOn && key == "split"
+                        com.v2ray.ang.handler.PerAppRouteManager.setEnabled(perAppRouteEnabled)
+                        if (key in listOf("smart", "global", "direct")) starLinkMode = key
+                        if (key == "split") {
+                            onAction(com.v2ray.ang.ui.mobile.main.MainAction.TogglePerAppRoute(turningOn))
+                        } else {
+                            onAction(com.v2ray.ang.ui.mobile.main.MainAction.ToggleModeButton(key, turningOn))
+                        }
                     },
                     onPerAppRouteLongClick = { onNavigate(MainDestination.PerAppRoute) },
                     onAction = onAction,

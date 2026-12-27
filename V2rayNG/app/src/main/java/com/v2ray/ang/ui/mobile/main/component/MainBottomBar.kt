@@ -88,6 +88,8 @@ fun MainBottomBar(
     perAppRouteEnabled: Boolean = false,
     onPerAppRouteClick: () -> Unit = {},
     onPerAppRouteLongClick: () -> Unit = {},
+    activeButton: String? = null,
+    onButtonToggle: ((String) -> Unit)? = null,
     onAction: (MainAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -128,6 +130,8 @@ fun MainBottomBar(
                 perAppRouteEnabled = perAppRouteEnabled,
                 onPerAppRouteClick = onPerAppRouteClick,
                 onPerAppRouteLongClick = onPerAppRouteLongClick,
+                activeButton = activeButton,
+                onButtonToggle = onButtonToggle,
                 onAction = onAction
             )
             Box(Modifier.height(8.dp))
@@ -234,6 +238,8 @@ internal fun StarLinkModeRow(
     perAppRouteEnabled: Boolean = false,
     onPerAppRouteClick: () -> Unit = {},
     onPerAppRouteLongClick: () -> Unit = {},
+    activeButton: String? = null,
+    onButtonToggle: ((String) -> Unit)? = null,
     showPerAppRoute: Boolean = true,
     onAction: (MainAction) -> Unit
 ) {
@@ -245,7 +251,7 @@ internal fun StarLinkModeRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         modes.forEach { (key, label) ->
-            val selected = mode == key
+            val selected = if (onButtonToggle != null) activeButton == key else mode == key
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -253,6 +259,7 @@ internal fun StarLinkModeRow(
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (selected) Color(0xFF2F6BFF) else MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable {
+                        if (onButtonToggle != null) { onButtonToggle(key); return@clickable }
                         onModeChange(key)
                         MmkvManager.encodeSettings("starlink_mode", key)
                         when (key) {
@@ -280,15 +287,22 @@ internal fun StarLinkModeRow(
                 .weight(1f)
                 .height(44.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (isAutoConnecting) Color(0xFF2F6BFF).copy(alpha = 0.55f) else Color(0xFF2F6BFF))
+                .background(
+                    when {
+                        isAutoConnecting -> Color(0xFF2F6BFF).copy(alpha = 0.55f)
+                        onButtonToggle == null || activeButton == "auto" -> Color(0xFF2F6BFF)
+                        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                    }
+                )
                 .clickable(enabled = !isAutoConnecting) {
-                    onAction(MainAction.AutoConnectFastest)
+                    if (onButtonToggle != null) onButtonToggle("auto")
+                    else onAction(MainAction.AutoConnectFastest)
                 },
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = if (isAutoConnecting) autoConnectLabel.ifBlank { "测速中…" } else "自快",
-                color = Color.White,
+                color = if (onButtonToggle == null || activeButton == "auto" || isAutoConnecting) Color.White else MaterialTheme.colorScheme.onSurface,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1
@@ -304,7 +318,7 @@ internal fun StarLinkModeRow(
                         if (perAppRouteEnabled) Color(0xFF16A34A)
                         else MaterialTheme.colorScheme.surfaceContainerHigh
                     )
-                    .combinedClickable(onClick = { onPerAppRouteClick() }, onLongClick = { onPerAppRouteLongClick() }),
+                    .combinedClickable(onClick = { if (onButtonToggle != null) onButtonToggle("split") else onPerAppRouteClick() }, onLongClick = { onPerAppRouteLongClick() }),
                 contentAlignment = Alignment.Center
             ) {
                 Text(

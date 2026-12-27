@@ -194,8 +194,37 @@ open class MainActivity : HelperBaseComponentActivity() {
                     } else {
                         requestServiceStart()
                     }
-                } else if (mainViewModel.uiState.value.isRunning) {
-                    LauncherManager.restartService(this)
+                } else {
+                    // Grey OFF closes the connection too.
+                    mainViewModel.cancelAutoConnect()
+                    LauncherManager.stopService(this)
+                }
+            }
+            is MainAction.ToggleModeButton -> {
+                if (!action.enabled) {
+                    mainViewModel.cancelAutoConnect()
+                    LauncherManager.stopService(this)
+                } else if (action.key == "auto") {
+                    mainViewModel.onAction(MainAction.AutoConnectFastest)
+                } else {
+                    com.v2ray.ang.handler.MmkvManager.encodeSettings("starlink_mode", action.key)
+                    when (action.key) {
+                        "smart" -> com.v2ray.ang.handler.SettingsManager.resetRoutingRulesetsFromPresets(
+                            this, com.v2ray.ang.enums.RoutingType.WHITE
+                        )
+                        "global" -> com.v2ray.ang.handler.SettingsManager.resetRoutingRulesetsFromPresets(
+                            this, com.v2ray.ang.enums.RoutingType.GLOBAL
+                        )
+                        else -> com.v2ray.ang.handler.SettingsManager.resetRoutingRulesets(
+                            "[{\"remarks\":\"direct\",\"outboundTag\":\"direct\",\"port\":\"0-65535\"}]"
+                        )
+                    }
+                    mainViewModel.markConnecting()
+                    if (mainViewModel.uiState.value.isRunning) {
+                        LauncherManager.restartService(this)
+                    } else {
+                        requestServiceStart()
+                    }
                 }
             }
             MainAction.LocateSelectedServer -> mainViewModel.triggerLocateSelectedServer()
