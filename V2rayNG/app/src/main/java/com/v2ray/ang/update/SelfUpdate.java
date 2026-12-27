@@ -560,91 +560,8 @@ public final class SelfUpdate {
                     for (String mirror : mirrors) {
                         try {
                             if (part.exists()) part.delete();
-                            HttpURLConnection c = (HttpURLConnection)
-                                new URL(mirror).openConnection();
-                            c.setConnectTimeout(15000);
-                            c.setReadTimeout(30000);
-                            c.setInstanceFollowRedirects(true);
-                            c.setRequestProperty("User-Agent",
-                                "StarDream-SelfUpdate");
-                            if (c.getResponseCode() != 200) {
-                                throw new Exception(
-                                    "下载失败 HTTP " + c.getResponseCode());
-                            }
-                            long total = c.getContentLengthLong();
-                            InputStream in = c.getInputStream();
-                            FileOutputStream fos = new FileOutputStream(part);
-                            MessageDigest md =
-                                MessageDigest.getInstance("SHA-256");
-                            byte[] buf = new byte[65536];
-                            long done = 0;
-                            int n, lastPct = -1;
-                            try {
-                                while ((n = in.read(buf)) > 0) {
-                                    fos.write(buf, 0, n);
-                                    md.update(buf, 0, n);
-                                    done += n;
-                                    if (total > 0) {
-                                        final int pct =
-                                            (int) (done * 100 / total);
-                                        if (pct != lastPct) {
-                                            lastPct = pct;
-                                            post(a, new Runnable() {
-                                                @Override public void run() {
-                                                    bar.setProgress(pct);
-                                                    prog.setText(
-                                                        "正在下载 " + pct + "%");
-                                                }
-                                            });
-                                        }
-                                    }
-                                }
-                            } finally {
-                                fos.close();
-                                in.close();
-                                c.disconnect();
-                            }
-                            StringBuilder hex = new StringBuilder();
-                            for (byte b : md.digest()) {
-                                hex.append(String.format("%02x", b));
-                            }
-                            if (!hex.toString().equals(sha)) {
-                                part.delete();
-                                throw new Exception("文件校验不通过");
-                            }
-                            downloaded = true;
-                            break;
-                        } catch (Exception e) {
-                            lastErr = e;
-                            if (part.exists()) part.delete();
-                        }
-                    }
-                    if (!downloaded) {
-                        throw lastErr != null ? lastErr
-                            : new Exception("下载失败，网络恢复后再试");
-                    }
-                    if (!part.renameTo(out)) {
-                        throw new Exception("升级包保存失败，请重试");
-                    }
-                    final File apk = out;
-                        post(a, new Runnable() {
-                            @Override public void run() {
-                                onPackageReady(a, app, dlg, bar, prog,
-                                    later, nowBtn, apk);
-                            }
-                        });
-                        return;
-                    }
-                    if (out.exists()) out.delete(); // 坏包/旧包，删了重下
-                    part = new File(dir, out.getName() + ".part");
-                    if (part.exists()) part.delete();
-                    post(a, new Runnable() {
-                        @Override public void run() {
-                            prog.setText("正在下载 0%");
-                        }
-                    });
                     HttpURLConnection c =
-                        (HttpURLConnection) new URL(url).openConnection();
+                        (HttpURLConnection) new URL(mirror).openConnection();
                     c.setConnectTimeout(15000);
                     c.setReadTimeout(30000);
                     c.setInstanceFollowRedirects(true);
@@ -688,7 +605,7 @@ public final class SelfUpdate {
                     }
                     if (!hex.toString().equals(sha)) {
                         part.delete();
-                        throw new Exception("文件校验不通过，已删除，不安装");
+                        throw new Exception("文件校验不通过");
                     }
                     if (!part.renameTo(out)) {
                         throw new Exception("升级包保存失败，请重试");
@@ -700,6 +617,17 @@ public final class SelfUpdate {
                                 later, nowBtn, apk);
                         }
                     });
+                            downloaded = true;
+                            break;
+                        } catch (Exception e) {
+                            lastErr = e;
+                            if (part.exists()) part.delete();
+                        }
+                    }
+                    if (!downloaded) {
+                        throw lastErr != null ? lastErr
+                            : new Exception("下载失败，网络恢复后再试");
+                    }
                 } catch (final Throwable e) {
                     if (part != null && part.exists()) part.delete();
                     post(a, new Runnable() {
